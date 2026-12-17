@@ -305,7 +305,10 @@
 
     <div class="list-meta">
       <span id="countLabel">Showing 0 venues</span>
-      <button id="fitBtn" style="background:none;border:none;color:var(--accent);font-size:12px;cursor:pointer;font-weight:600;">Fit All</button>
+      <div style="display:flex;gap:10px;align-items:center;">
+        <button id="copyLinkBtn" title="Copy shareable link with current filters" style="background:none;border:none;color:var(--accent);font-size:12px;cursor:pointer;font-weight:600;">Copy Link</button>
+        <button id="fitBtn" style="background:none;border:none;color:var(--accent);font-size:12px;cursor:pointer;font-weight:600;">Fit All</button>
+      </div>
     </div>
 
     <div id="venueList"></div>
@@ -365,6 +368,14 @@ const osmTiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
   maxZoom: 19
 });
 
+const basemapMap = {
+  light:  { label: 'Clean Light (Default)', layer: esriLight },
+  street: { label: 'Street Map (Esri)',     layer: esriStreet },
+  dark:   { label: 'Dark Mode (Esri)',      layer: esriDark },
+  osm:    { label: 'OpenStreetMap',         layer: osmTiles }
+};
+let activeBasemapKey = 'light';
+
 L.control.layers(
   {
     'Clean Light (Default)': esriLight,
@@ -375,6 +386,16 @@ L.control.layers(
   {},
   { position: 'topright' }
 ).addTo(map);
+
+map.on('baselayerchange', e => {
+  for (const [k, info] of Object.entries(basemapMap)) {
+    if (info.label === e.name) {
+      activeBasemapKey = k;
+      syncUrl();
+      break;
+    }
+  }
+});
 
 // Custom panes & explicit renderers so Subway/CR always draw above Buses and Venues always draw on top
 map.createPane('ringPane');     map.getPane('ringPane').style.zIndex = 405;
@@ -541,6 +562,7 @@ function selectVenue(v, fly = true) {
   document.querySelectorAll('.venue-card').forEach(el => {
     el.classList.toggle('selected', el.dataset.id === v.id);
   });
+  syncUrl();
 }
 
 function getEffectiveTransit(v) {
@@ -630,9 +652,185 @@ function renderVenues() {
   }
 }
 
+// =============================================================================
+// URL Query String State (Read on Load + Live Sync via history.replaceState)
+// Supported params:
+//   q / search         : search text
+//   dist / distance / radius / maxDist : max distance in miles (0.25 - 2.00)
+//   mode               : all | subway | silver | cr | bus | ferry (aliases supported)
+//   layers             : comma-separated subset of subway,cr,sl,ferry,bus,stations,ring (or "none")
+//   basemap / base / theme : light | street | dark | osm
+//   venue / store / league : League ID, internal ID, or partial venue name
+//   lat, lng, z / zoom : explicit initial map viewport
+//   sidebar            : 0 | false | collapsed
+// =============================================================================
+const LAYER_CONFIG = [
+  { key: 'subway',   cbId: 'lyrSubway',   groupKey: 'Subway',        defaultOn: true },
+  { key: 'cr',       cbId: 'lyrCR',       groupKey: 'Commuter Rail', defaultOn: true },
+  { key: 'sl',       cbId: 'lyrSL',       groupKey: 'Silver Line',   defaultOn: true },
+  { key: 'ferry',    cbId: 'lyrFerry',    groupKey: 'Ferry',         defaultOn: true },
+  { key: 'bus',      cbId: 'lyrBus',      groupKey: 'Bus',           defaultOn: true },
+  { key: 'stations', cbId: 'lyrStations', groupKey: 'Stations',      defaultOn: false },
+  { key: 'ring',     cbId: 'lyrRing',     groupKey: null,            defaultOn: true }
+];
+const DEFAULT_LAYERS_STR = LAYER_CONFIG.filter(l => l.defaultOn).map(l => l.key).join(',');
+
+const MODE_TO_PARAM = {
+  'ALL': 'all',
+  'Subway': 'subway',
+  'Silver Line': 'silver',
+  'Commuter Rail': 'cr',
+  'Bus': 'bus',
+  'Ferry': 'ferry'
+};
+
+function normalizeModeParam(raw) {
+  if (!raw) return null;
+  const s = raw.trim().toLowerCase().replace(/[\s_-]+/g, '');
+  if (s === 'all' || s === 'any') return 'ALL';
+  if (s === 'subway' || s === 'rapidtransit' || s === 't') return 'Subway';
+  if (s === 'silver' || s === 'silverline' || s === 'sl') return 'Silver Line';
+  if (s === 'cr' || s === 'commuter' || s === 'commuterrail' || s === 'rail') return 'Commuter Rail';
+  if (s === 'bus' || s === 'buses') return 'Bus';
+  if (s === 'ferry' || s === 'boat' || s === 'ferries') return 'Ferry';
+  return null;
+}
+
+function normalizeLayerKey(raw) {
+  const s = raw.trim().toLowerCase().replace(/[\s_-]+/g, '');
+  if (s === 'subway' || s === 'rapidtransit') return 'subway';
+  if (s === 'cr' || s === 'commuter' || s === 'commuterrail') return 'cr';
+  if (s === 'sl' || s === 'silver' || s === 'silverline') return 'sl';
+  if (s === 'ferry' || s === 'boat') return 'ferry';
+  if (s === 'bus' || s === 'buses') return 'bus';
+  if (s === 'stations' || s === 'station' || s === 'stops') return 'stations';
+  if (s === 'ring' || s === 'radius') return 'ring';
+  return null;
+}
+
+function getVenueSlug(v) {
+  if (!v) return '';
+  const lid = (v.fields && v.fields['League ID']) ? String(v.fields['League ID']).replace(/\.0$/, '') : '';
+  return lid || v.id;
+}
+
+let isInitializing = true;
+
+function syncUrl() {
+  if (isInitializing) return;
+  try {
+    const params = new URLSearchParams();
+    const q = document.getElementById('search').value.trim();
+    if (q) params.set('q', q);
+
+    const dist = parseFloat(document.getElementById('distSlider').value);
+    if (Math.abs(dist - 2.0) > 0.001) params.set('dist', dist.toFixed(2).replace(/0$/, '').replace(/\.0$/, ''));
+
+    if (activeModeFilter !== 'ALL') params.set('mode', MODE_TO_PARAM[activeModeFilter] || activeModeFilter.toLowerCase());
+
+    const activeLayers = LAYER_CONFIG.filter(l => document.getElementById(l.cbId).checked).map(l => l.key);
+    const layersStr = activeLayers.length ? activeLayers.join(',') : 'none';
+    if (layersStr !== DEFAULT_LAYERS_STR) params.set('layers', layersStr);
+
+    if (activeBasemapKey !== 'light') params.set('basemap', activeBasemapKey);
+
+    if (selectedVenueId && venueMarkers.has(selectedVenueId)) {
+      const v = MAP_DATA.venues.find(x => x.id === selectedVenueId);
+      if (v) params.set('venue', getVenueSlug(v));
+    }
+
+    if (document.getElementById('sidebar').classList.contains('collapsed')) {
+      params.set('sidebar', '0');
+    }
+
+    const qs = params.toString();
+    const newUrl = window.location.pathname + (qs ? '?' + qs : '') + window.location.hash;
+    window.history.replaceState(null, '', newUrl);
+  } catch (_) {
+    // Ignore history API errors under restrictive file:// origins
+  }
+}
+
+function applyLayerCheckbox(cfg) {
+  const cb = document.getElementById(cfg.cbId);
+  if (cfg.groupKey) {
+    if (cb.checked) layerGroups[cfg.groupKey].addTo(map);
+    else map.removeLayer(layerGroups[cfg.groupKey]);
+  } else if (cfg.key === 'ring') {
+    const v = MAP_DATA.venues.find(x => x.id === selectedVenueId);
+    drawRing(v);
+  }
+}
+
+function applyQueryParamsOnLoad() {
+  const params = new URLSearchParams(window.location.search);
+
+  // Search text
+  const q = params.get('q') ?? params.get('search');
+  if (q !== null) document.getElementById('search').value = q;
+
+  // Max distance
+  const distRaw = params.get('dist') ?? params.get('distance') ?? params.get('maxDist') ?? params.get('radius');
+  if (distRaw !== null) {
+    const parsed = parseFloat(distRaw);
+    if (!Number.isNaN(parsed)) {
+      const clamped = Math.min(2.0, Math.max(0.25, Math.round(parsed * 20) / 20));
+      document.getElementById('distSlider').value = clamped.toFixed(2);
+    }
+  }
+
+  // Mode filter
+  const modeParam = normalizeModeParam(params.get('mode'));
+  if (modeParam) {
+    activeModeFilter = modeParam;
+    document.querySelectorAll('#modePills .pill').forEach(p => {
+      p.classList.toggle('active', p.dataset.mode === activeModeFilter);
+    });
+  }
+
+  // Overlay layers
+  const layersRaw = params.get('layers');
+  if (layersRaw !== null) {
+    const lower = layersRaw.trim().toLowerCase();
+    const enabled = new Set();
+    if (lower !== 'none' && lower !== '0' && lower !== '') {
+      for (const tok of layersRaw.split(',')) {
+        const key = normalizeLayerKey(tok);
+        if (key) enabled.add(key);
+      }
+    }
+    for (const cfg of LAYER_CONFIG) {
+      document.getElementById(cfg.cbId).checked = enabled.has(cfg.key);
+      applyLayerCheckbox(cfg);
+    }
+  }
+
+  // Basemap
+  const bmRaw = (params.get('basemap') ?? params.get('base') ?? params.get('theme') ?? '').trim().toLowerCase();
+  if (bmRaw && basemapMap[bmRaw] && bmRaw !== activeBasemapKey) {
+    map.removeLayer(basemapMap[activeBasemapKey].layer);
+    basemapMap[bmRaw].layer.addTo(map);
+    activeBasemapKey = bmRaw;
+  }
+
+  // Sidebar collapsed state
+  const sbRaw = (params.get('sidebar') ?? '').trim().toLowerCase();
+  if (sbRaw === '0' || sbRaw === 'false' || sbRaw === 'collapsed' || sbRaw === 'hidden') {
+    document.getElementById('sidebar').classList.add('collapsed');
+    setTimeout(() => map.invalidateSize(), 260);
+  }
+
+  return {
+    venueQuery: params.get('venue') ?? params.get('store') ?? params.get('league'),
+    lat: params.get('lat') !== null ? parseFloat(params.get('lat')) : null,
+    lng: params.get('lng') !== null ? parseFloat(params.get('lng')) : null,
+    zoom: (params.get('z') ?? params.get('zoom')) !== null ? parseFloat(params.get('z') ?? params.get('zoom')) : null
+  };
+}
+
 // Wire controls
-document.getElementById('search').addEventListener('input', renderVenues);
-document.getElementById('distSlider').addEventListener('input', renderVenues);
+document.getElementById('search').addEventListener('input', () => { renderVenues(); syncUrl(); });
+document.getElementById('distSlider').addEventListener('input', () => { renderVenues(); syncUrl(); });
 
 document.querySelectorAll('#modePills .pill').forEach(pill => {
   pill.addEventListener('click', () => {
@@ -640,31 +838,21 @@ document.querySelectorAll('#modePills .pill').forEach(pill => {
     pill.classList.add('active');
     activeModeFilter = pill.dataset.mode;
     renderVenues();
+    syncUrl();
   });
 });
 
-function bindLayerToggle(checkboxId, groupKey) {
-  const cb = document.getElementById(checkboxId);
-  cb.addEventListener('change', () => {
-    if (cb.checked) layerGroups[groupKey].addTo(map);
-    else map.removeLayer(layerGroups[groupKey]);
+for (const cfg of LAYER_CONFIG) {
+  document.getElementById(cfg.cbId).addEventListener('change', () => {
+    applyLayerCheckbox(cfg);
+    syncUrl();
   });
 }
-bindLayerToggle('lyrSubway', 'Subway');
-bindLayerToggle('lyrCR', 'Commuter Rail');
-bindLayerToggle('lyrSL', 'Silver Line');
-bindLayerToggle('lyrFerry', 'Ferry');
-bindLayerToggle('lyrBus', 'Bus');
-bindLayerToggle('lyrStations', 'Stations');
-
-document.getElementById('lyrRing').addEventListener('change', () => {
-  const v = MAP_DATA.venues.find(x => x.id === selectedVenueId);
-  drawRing(v);
-});
 
 document.getElementById('toggleBtn').addEventListener('click', () => {
   document.getElementById('sidebar').classList.toggle('collapsed');
   setTimeout(() => map.invalidateSize(), 260);
+  syncUrl();
 });
 
 document.getElementById('fitBtn').addEventListener('click', () => {
@@ -672,10 +860,52 @@ document.getElementById('fitBtn').addEventListener('click', () => {
   if (pts.length) map.fitBounds(L.latLngBounds(pts).pad(0.12));
 });
 
-// Initial render + fit bounds to venues
+document.getElementById('copyLinkBtn').addEventListener('click', async () => {
+  const btn = document.getElementById('copyLinkBtn');
+  try {
+    await navigator.clipboard.writeText(window.location.href);
+    btn.textContent = 'Copied!';
+    setTimeout(() => { btn.textContent = 'Copy Link'; }, 1500);
+  } catch (_) {
+    window.prompt('Copy shareable URL:', window.location.href);
+  }
+});
+
+// Initial load from query params + render
+const initialNav = applyQueryParamsOnLoad();
 renderVenues();
-const allPts = MAP_DATA.venues.map(v => [v.lat, v.lng]);
-if (allPts.length) map.fitBounds(L.latLngBounds(allPts).pad(0.12));
+isInitializing = false;
+
+// Initial viewport priority: ?venue=... > ?lat=...&lng=... > filtered venues > all venues
+let handledViewport = false;
+if (initialNav.venueQuery) {
+  const vq = initialNav.venueQuery.trim().toLowerCase();
+  const target = MAP_DATA.venues.find(v =>
+    v.id.toLowerCase() === vq ||
+    getVenueSlug(v).toLowerCase() === vq ||
+    v.name.toLowerCase() === vq
+  ) || MAP_DATA.venues.find(v => v.name.toLowerCase().includes(vq));
+  if (target && venueMarkers.has(target.id)) {
+    selectVenue(target, false);
+    map.setView([target.lat, target.lng], Number.isFinite(initialNav.zoom) ? initialNav.zoom : 14);
+    handledViewport = true;
+  }
+}
+if (!handledViewport && Number.isFinite(initialNav.lat) && Number.isFinite(initialNav.lng)) {
+  map.setView([initialNav.lat, initialNav.lng], Number.isFinite(initialNav.zoom) ? initialNav.zoom : 12);
+  handledViewport = true;
+}
+if (!handledViewport) {
+  const visiblePts = Array.from(venueMarkers.values()).map(m => m.getLatLng());
+  if (visiblePts.length === 1) {
+    map.setView(visiblePts[0], 14);
+  } else if (visiblePts.length > 1) {
+    map.fitBounds(L.latLngBounds(visiblePts).pad(0.12));
+  } else {
+    const allPts = MAP_DATA.venues.map(v => [v.lat, v.lng]);
+    if (allPts.length) map.fitBounds(L.latLngBounds(allPts).pad(0.12));
+  }
+}
 </script>
 </body>
 </html>

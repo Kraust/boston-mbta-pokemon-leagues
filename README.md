@@ -15,6 +15,22 @@ An interactive map and Google My Maps (KML/KMZ) export of **Jessi's Northeast Po
 - **Interactive web map (`index.html`)** with venue search, max-distance slider (`0.25–2.00 mi`), transit mode filters, toggleable MBTA layers, 2-mile radius ring, keyless Esri/OSM basemaps, and Google Maps / MBTA Transit Directions links
 - **Google My Maps KML/KMZ files** (`boston_mbta_pokemon_leagues.kmz`, `boston_mbta_pokemon_leagues.kml`, and 7 individual per-layer KMLs under `layers/`)
 
+## URL Query Parameters (Shareable Links)
+The map automatically syncs your active filters to the URL (or click **Copy Link** in the sidebar). Supported parameters:
+
+| Parameter | Aliases | Values / Example |
+| --- | --- | --- |
+| `mode` | — | `all`, `subway`, `silver`, `cr`, `bus`, `ferry` (e.g., `?mode=subway`) |
+| `dist` | `distance`, `radius`, `maxDist` | Max miles from `0.25` to `2.00` (e.g., `?dist=0.25`) |
+| `q` | `search` | Filter text by store name, city, address, or route (e.g., `?q=cambridge`) |
+| `layers` | — | Comma-separated subset of `subway,cr,sl,ferry,bus,stations,ring`, or `none` |
+| `basemap` | `base`, `theme` | `light`, `street`, `dark`, `osm` |
+| `venue` | `store`, `league` | Pre-select & zoom to a venue by League ID or name (e.g., `?venue=pandemonium`) |
+| `lat`, `lng`, `z` | `zoom` | Custom initial viewport (e.g., `?lat=42.36&lng=-71.06&z=13`) |
+| `sidebar` | — | `0` / `false` / `collapsed` to start with the sidebar collapsed |
+
+Example: [`?mode=subway&dist=0.25&layers=subway,stations`](https://kraust.github.io/boston-mbta-pokemon-leagues/?mode=subway&dist=0.25&layers=subway,stations)
+
 ## Importing into Google My Maps
 1. Open [Google My Maps](https://www.google.com/mymaps) and create a new map.
 2. Either import `boston_mbta_pokemon_leagues.kmz` into a single layer, or create 7 layers and import each file from `layers/` for independent toggles.
