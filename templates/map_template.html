@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Boston Area Pokemon Leagues — Within 2 Miles of MBTA</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #111827;
+      --card: #1f2937;
+      --card-hover: #283548;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); overflow: hidden; }
+    #app { display: flex; height: 100vh; width: 100vw; }
+
+    /* Sidebar */
+    #sidebar {
+      width: 370px;
+      min-width: 320px;
+      max-width: 90vw;
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      z-index: 1000;
+      transition: margin-left 0.25s ease;
+    }
+    #sidebar.collapsed { margin-left: -370px; }
+    .sidebar-header {
+      padding: 14px 16px 12px;
+      border-bottom: 1px solid var(--border);
+      background: #0b1220;
+    }
+    .sidebar-header h1 { font-size: 16px; font-weight: 700; line-height: 1.25; }
+    .sidebar-header p { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+    .controls {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background: #0f172a;
+    }
+    #search {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #1e293b;
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+    }
+    #search:focus { border-color: var(--accent); }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--muted);
+      gap: 8px;
+    }
+    .slider-row strong { color: var(--accent); }
+    #distSlider { flex: 1; accent-color: var(--accent); cursor: pointer; }
+
+    .mode-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .pill {
+      font-size: 11px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #1e293b;
+      color: var(--muted);
+      cursor: pointer;
+      user-select: none;
+      transition: all 0.15s;
+    }
+    .pill.active {
+      background: var(--accent);
+      color: #0b1220;
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+
+    /* Layer toggles */
+    .layers-box {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      background: #0d1526;
+    }
+    .layers-title {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 7px;
+      font-weight: 600;
+    }
+    .layer-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px 8px;
+    }
+    .layer-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .layer-item input { accent-color: var(--accent); cursor: pointer; }
+    .swatch {
+      width: 12px;
+      height: 4px;
+      border-radius: 2px;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+    .swatch.dot { width: 8px; height: 8px; border-radius: 50%; }
+    .swatch.dashed { border-top: 3px dashed #008EAA; height: 0; background: transparent; }
+
+    /* Venue List */
+    .list-meta {
+      padding: 8px 14px;
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+    }
+    #venueList {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .venue-card {
+      background: var(--card);
+      border: 1px solid transparent;
+      border-radius: 8px;
+      padding: 9px 11px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .venue-card:hover { background: var(--card-hover); border-color: #475569; }
+    .venue-card.selected { border-color: var(--accent); background: #1e3a5f; }
+    .vc-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .vc-name { font-size: 13px; font-weight: 600; color: var(--text); line-height: 1.3; }
+    .vc-dist {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.18);
+      color: var(--accent);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .vc-addr { font-size: 11px; color: var(--muted); margin-top: 3px; }
+    .vc-stop { font-size: 11px; color: #cbd5e1; margin-top: 4px; }
+    .vc-badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+    .badge {
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-weight: 600;
+      color: #fff;
+    }
+    .badge-Subway { background: #DA291C; }
+    .badge-SilverLine { background: #64748b; }
+    .badge-CommuterRail { background: #80276C; }
+    .badge-Bus { background: #b47b00; }
+    .badge-Ferry { background: #008EAA; }
+
+    /* Map */
+    #mapWrap { flex: 1; position: relative; height: 100%; }
+    #map { height: 100%; width: 100%; }
+
+    #toggleBtn {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      z-index: 1001;
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 11px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.35);
+    }
+    #toggleBtn:hover { background: var(--card); }
+
+    /* Popup styling */
+    .leaflet-popup-content-wrapper { border-radius: 10px; }
+    .popup-box { font-size: 12.5px; line-height: 1.45; color: #1e293b; min-width: 240px; max-width: 310px; }
+    .popup-box h3 { font-size: 14px; font-weight: 700; margin-bottom: 6px; color: #0f172a; }
+    .popup-section { margin-top: 6px; padding-top: 6px; border-top: 1px solid #e2e8f0; }
+    .popup-row { margin: 2px 0; }
+    .popup-row b { color: #334155; }
+    .popup-links { display: flex; gap: 8px; margin-top: 8px; }
+    .popup-btn {
+      flex: 1;
+      text-align: center;
+      padding: 6px 8px;
+      border-radius: 6px;
+      text-decoration: none;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #fff !important;
+      background: #0284c7;
+    }
+    .popup-btn.transit { background: #7c3aed; }
+    .popup-btn:hover { opacity: 0.9; }
+
+    /* Custom Venue Pin */
+    .venue-marker {
+      width: 22px;
+      height: 22px;
+      border-radius: 50% 50% 50% 0;
+      background: #0288D1;
+      border: 2.5px solid #ffffff;
+      transform: rotate(-45deg);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .venue-marker::after {
+      content: '';
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #ffffff;
+    }
+    .venue-marker.selected {
+      background: #f43f5e;
+      width: 26px;
+      height: 26px;
+    }
+
+    @media (max-width: 720px) {
+      #sidebar { position: absolute; height: 100%; width: 320px; }
+      #sidebar.collapsed { margin-left: -320px; }
+    }
+  </style>
+</head>
+<body>
+<div id="app">
+  <aside id="sidebar">
+    <div class="sidebar-header">
+      <h1>Boston Pokemon Leagues + MBTA</h1>
+      <p>Venues within 2 miles of MBTA transit overlaid with all 180 MBTA routes</p>
+    </div>
+
+    <div class="controls">
+      <input id="search" type="text" placeholder="Search venue, city, address, or route..." />
+      <div class="slider-row">
+        <span>Max distance:</span>
+        <input id="distSlider" type="range" min="0.25" max="2.0" step="0.05" value="2.0" />
+        <strong id="distVal">2.00 mi</strong>
+      </div>
+      <div class="mode-pills" id="modePills">
+        <span class="pill active" data-mode="ALL">All Modes</span>
+        <span class="pill" data-mode="Subway">Subway</span>
+        <span class="pill" data-mode="Silver Line">Silver Line</span>
+        <span class="pill" data-mode="Commuter Rail">Commuter Rail</span>
+        <span class="pill" data-mode="Bus">Bus</span>
+        <span class="pill" data-mode="Ferry">Ferry</span>
+      </div>
+    </div>
+
+    <div class="layers-box">
+      <div class="layers-title">MBTA Overlay Layers</div>
+      <div class="layer-grid">
+        <label class="layer-item"><input type="checkbox" id="lyrSubway" checked /><span class="swatch" style="background:#DA291C"></span>Subway (8)</label>
+        <label class="layer-item"><input type="checkbox" id="lyrCR" checked /><span class="swatch" style="background:#80276C"></span>Commuter Rail (14)</label>
+        <label class="layer-item"><input type="checkbox" id="lyrSL" checked /><span class="swatch" style="background:#7C878E"></span>Silver Line (6)</label>
+        <label class="layer-item"><input type="checkbox" id="lyrFerry" checked /><span class="swatch dashed"></span>Ferry (8)</label>
+        <label class="layer-item"><input type="checkbox" id="lyrBus" checked /><span class="swatch" style="background:#E0A100"></span>Bus Routes (144)</label>
+        <label class="layer-item"><input type="checkbox" id="lyrStations" /><span class="swatch dot" style="background:#111; border:1.5px solid #fff"></span>Rail Stations (324)</label>
+        <label class="layer-item" style="grid-column: span 2;"><input type="checkbox" id="lyrRing" checked /><span class="swatch dot" style="background:rgba(56,189,248,0.4); border:1px solid #38bdf8"></span>Show 2-mi radius on selected venue</label>
+      </div>
+    </div>
+
+    <div class="list-meta">
+      <span id="countLabel">Showing 0 venues</span>
+      <button id="fitBtn" style="background:none;border:none;color:var(--accent);font-size:12px;cursor:pointer;font-weight:600;">Fit All</button>
+    </div>
+
+    <div id="venueList"></div>
+  </aside>
+
+  <div id="mapWrap">
+    <button id="toggleBtn" title="Toggle sidebar">☰ Venues & Layers</button>
+    <div id="map"></div>
+  </div>
+</div>
+
+<script>
+const MAP_DATA = __MAP_DATA_JSON__;
+
+// Initialize Leaflet map
+const map = L.map('map', {
+  center: [42.3601, -71.0589],
+  zoom: 10,
+  zoomControl: false
+});
+L.control.zoom({ position: 'topright' }).addTo(map);
+
+// Basemaps (all keyless, no API key required)
+const esriLight = L.layerGroup([
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+    attribution: 'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ',
+    maxNativeZoom: 16,
+    maxZoom: 19
+  }),
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {
+    maxNativeZoom: 16,
+    maxZoom: 19
+  })
+]).addTo(map);
+
+const esriStreet = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+  attribution: 'Tiles &copy; Esri &mdash; Source: Esri, DeLorme, NAVTEQ, USGS, Intermap, iPC, NRCAN, Esri Japan, METI, Esri China (Hong Kong), Esri (Thailand), TomTom',
+  maxNativeZoom: 18,
+  maxZoom: 19
+});
+
+const esriDark = L.layerGroup([
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+    attribution: 'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ',
+    maxNativeZoom: 16,
+    maxZoom: 19
+  }),
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {
+    maxNativeZoom: 16,
+    maxZoom: 19
+  })
+]);
+
+const osmTiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '&copy; OpenStreetMap contributors',
+  maxNativeZoom: 19,
+  maxZoom: 19
+});
+
+L.control.layers(
+  {
+    'Clean Light (Default)': esriLight,
+    'Street Map (Esri)': esriStreet,
+    'Dark Mode (Esri)': esriDark,
+    'OpenStreetMap': osmTiles
+  },
+  {},
+  { position: 'topright' }
+).addTo(map);
+
+// Custom panes & explicit renderers so Subway/CR always draw above Buses and Venues always draw on top
+map.createPane('ringPane');     map.getPane('ringPane').style.zIndex = 405;
+map.createPane('busPane');      map.getPane('busPane').style.zIndex = 410;
+map.createPane('ferryPane');    map.getPane('ferryPane').style.zIndex = 415;
+map.createPane('crPane');       map.getPane('crPane').style.zIndex = 420;
+map.createPane('slPane');       map.getPane('slPane').style.zIndex = 425;
+map.createPane('subwayPane');   map.getPane('subwayPane').style.zIndex = 430;
+map.createPane('stationPane');  map.getPane('stationPane').style.zIndex = 440;
+
+const ringRenderer    = L.svg({ pane: 'ringPane' });
+const busCanvas       = L.canvas({ pane: 'busPane', padding: 0.5 });
+const ferryRenderer   = L.svg({ pane: 'ferryPane' });
+const crRenderer      = L.svg({ pane: 'crPane' });
+const slRenderer      = L.svg({ pane: 'slPane' });
+const subwayRenderer  = L.svg({ pane: 'subwayPane' });
+const stationCanvas   = L.canvas({ pane: 'stationPane', padding: 0.5 });
+
+const layerGroups = {
+  'Bus': L.layerGroup().addTo(map),
+  'Ferry': L.layerGroup().addTo(map),
+  'Commuter Rail': L.layerGroup().addTo(map),
+  'Silver Line': L.layerGroup().addTo(map),
+  'Subway': L.layerGroup().addTo(map),
+  'Stations': L.layerGroup(),
+  'Venues': L.layerGroup().addTo(map),
+  'Ring': L.layerGroup().addTo(map)
+};
+
+function esc(s) {
+  return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// Draw all MBTA routes
+const routeStyles = {
+  'Bus':           { weight: 1.5, opacity: 0.55, pane: 'busPane',    renderer: busCanvas },
+  'Ferry':         { weight: 2.5, opacity: 0.85, dashArray: '6,6', pane: 'ferryPane', renderer: ferryRenderer },
+  'Commuter Rail': { weight: 3.0, opacity: 0.85, pane: 'crPane',     renderer: crRenderer },
+  'Silver Line':   { weight: 3.5, opacity: 0.90, pane: 'slPane',     renderer: slRenderer },
+  'Subway':        { weight: 4.5, opacity: 0.95, pane: 'subwayPane', renderer: subwayRenderer }
+};
+
+for (const r of MAP_DATA.routes) {
+  const st = routeStyles[r.mode];
+  const color = '#' + r.display_color;
+  const poly = L.polyline(r.lines, {
+    color,
+    weight: st.weight,
+    opacity: st.opacity,
+    dashArray: st.dashArray || null,
+    pane: st.pane,
+    renderer: st.renderer || undefined
+  });
+  poly.bindTooltip(`<b>${esc(r.full_name)}</b><br><span style="color:#64748b">MBTA ${esc(r.mode)} (${esc(r.desc)})</span>`, {
+    sticky: true
+  });
+  poly.on('mouseover', () => poly.setStyle({ weight: st.weight + 2, opacity: 1 }));
+  poly.on('mouseout', () => poly.setStyle({ weight: st.weight, opacity: st.opacity }));
+  poly.addTo(layerGroups[r.mode]);
+}
+
+// Draw Rail / Silver Line / Ferry stations
+for (const s of MAP_DATA.stations) {
+  const cm = L.circleMarker([s.lat, s.lng], {
+    radius: 4.2,
+    color: '#ffffff',
+    weight: 1.2,
+    fillColor: '#' + s.color,
+    fillOpacity: 0.95,
+    pane: 'stationPane',
+    renderer: stationCanvas
+  });
+  cm.bindPopup(`<div class="popup-box"><h3>${esc(s.name)}</h3><div class="popup-row"><b>Modes:</b> ${esc(s.modes.join(', '))}</div><div class="popup-row"><b>Lines:</b> ${esc(s.routes.join(', '))}</div></div>`);
+  cm.addTo(layerGroups['Stations']);
+}
+
+// Venue markers & interactive state
+let selectedVenueId = null;
+let activeModeFilter = 'ALL';
+const venueMarkers = new Map();
+
+function makeVenueIcon(isSelected) {
+  return L.divIcon({
+    className: '',
+    html: `<div class="venue-marker${isSelected ? ' selected' : ''}"></div>`,
+    iconSize: isSelected ? [26, 26] : [22, 22],
+    iconAnchor: isSelected ? [13, 26] : [11, 22],
+    popupAnchor: [0, -24]
+  });
+}
+
+function venuePopupHtml(v) {
+  const f = v.fields || {};
+  const addr = f['Venue Address'] || '';
+  const owner = f['League Owner'] || '';
+  const email = f['PCOM Email'] || '';
+  const phone = f['PCOM Phone'] || '';
+  const approved = f['League Approval Date'] || '';
+  const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(v.lat + ',' + v.lng)}`;
+  const transitUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(addr || (v.lat + ',' + v.lng))}&travelmode=transit`;
+
+  let railLine = '';
+  if (v.nearest_rail_name) {
+    railLine = `<div class="popup-row"><b>Nearest Rail/Ferry:</b> ${esc(v.nearest_rail_name)} (${v.nearest_rail_dist.toFixed(2)} mi — ${esc(v.nearest_rail_routes.join(', '))})</div>`;
+  }
+
+  return `<div class="popup-box">
+    <h3>${esc(v.name)}</h3>
+    <div class="popup-row"><b>Nearest MBTA Stop:</b> ${esc(v.nearest_stop)} (<b>${v.nearest_dist.toFixed(2)} mi</b>)</div>
+    <div class="popup-row"><b>Routes Here:</b> ${esc(v.nearest_routes.slice(0, 10).join(', '))}</div>
+    ${railLine}
+    <div class="popup-row"><b>Modes within 2 mi:</b> ${esc(v.all_modes_within_2mi.join(', '))}</div>
+    <div class="popup-section">
+      ${addr ? `<div class="popup-row"><b>Address:</b> ${esc(addr)}</div>` : ''}
+      ${owner ? `<div class="popup-row"><b>Owner:</b> ${esc(owner)}</div>` : ''}
+      ${email ? `<div class="popup-row"><b>Email:</b> ${esc(email)}</div>` : ''}
+      ${phone ? `<div class="popup-row"><b>Phone:</b> ${esc(phone)}</div>` : ''}
+      ${approved ? `<div class="popup-row"><b>Approved:</b> ${esc(approved)}</div>` : ''}
+    </div>
+    <div class="popup-links">
+      <a class="popup-btn" href="${mapsUrl}" target="_blank" rel="noopener">Google Maps</a>
+      <a class="popup-btn transit" href="${transitUrl}" target="_blank" rel="noopener">MBTA Directions</a>
+    </div>
+  </div>`;
+}
+
+function drawRing(v) {
+  layerGroups['Ring'].clearLayers();
+  if (!v || !document.getElementById('lyrRing').checked) return;
+  L.circle([v.lat, v.lng], {
+    radius: 3218.69, // 2 statute miles in meters
+    color: '#38bdf8',
+    weight: 1.5,
+    dashArray: '5,5',
+    fillColor: '#38bdf8',
+    fillOpacity: 0.08,
+    pane: 'ringPane',
+    renderer: ringRenderer
+  }).addTo(layerGroups['Ring']);
+}
+
+function selectVenue(v, fly = true) {
+  if (selectedVenueId && venueMarkers.has(selectedVenueId)) {
+    venueMarkers.get(selectedVenueId).setIcon(makeVenueIcon(false));
+  }
+  selectedVenueId = v.id;
+  const marker = venueMarkers.get(v.id);
+  if (marker) {
+    marker.setIcon(makeVenueIcon(true));
+    if (fly) {
+      map.flyTo([v.lat, v.lng], Math.max(map.getZoom(), 13), { duration: 0.6 });
+    }
+    marker.openPopup();
+  }
+  drawRing(v);
+  document.querySelectorAll('.venue-card').forEach(el => {
+    el.classList.toggle('selected', el.dataset.id === v.id);
+  });
+}
+
+function renderVenues() {
+  const q = document.getElementById('search').value.trim().toLowerCase();
+  const maxDist = parseFloat(document.getElementById('distSlider').value);
+  document.getElementById('distVal').textContent = maxDist.toFixed(2) + ' mi';
+
+  layerGroups['Venues'].clearLayers();
+  venueMarkers.clear();
+
+  const filtered = MAP_DATA.venues.filter(v => {
+    if (v.nearest_dist > maxDist) return false;
+    if (activeModeFilter !== 'ALL' && !v.all_modes_within_2mi.includes(activeModeFilter)) return false;
+    if (q) {
+      const hay = [
+        v.name,
+        v.fields['Venue Address'],
+        v.fields['Business City'],
+        v.nearest_stop,
+        v.nearest_rail_name,
+        ...(v.nearest_routes || [])
+      ].join(' ').toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  document.getElementById('countLabel').textContent = `Showing ${filtered.length} of ${MAP_DATA.venues.length} venues`;
+
+  const listEl = document.getElementById('venueList');
+  listEl.innerHTML = '';
+
+  for (const v of filtered) {
+    const marker = L.marker([v.lat, v.lng], {
+      icon: makeVenueIcon(v.id === selectedVenueId),
+      zIndexOffset: v.id === selectedVenueId ? 1000 : 500
+    });
+    marker.bindPopup(venuePopupHtml(v), { maxWidth: 330 });
+    marker.on('click', () => selectVenue(v, false));
+    marker.addTo(layerGroups['Venues']);
+    venueMarkers.set(v.id, marker);
+
+    const card = document.createElement('div');
+    card.className = 'venue-card' + (v.id === selectedVenueId ? ' selected' : '');
+    card.dataset.id = v.id;
+    const badges = v.all_modes_within_2mi.map(m =>
+      `<span class="badge badge-${m.replace(/\s+/g, '')}">${esc(m)}</span>`
+    ).join('');
+    card.innerHTML = `
+      <div class="vc-top">
+        <div class="vc-name">${esc(v.name)}</div>
+        <div class="vc-dist">${v.nearest_dist.toFixed(2)} mi</div>
+      </div>
+      <div class="vc-addr">${esc(v.fields['Venue Address'] || '')}</div>
+      <div class="vc-stop">Nearest: ${esc(v.nearest_stop)}</div>
+      <div class="vc-badges">${badges}</div>
+    `;
+    card.addEventListener('click', () => selectVenue(v, true));
+    listEl.appendChild(card);
+  }
+}
+
+// Wire controls
+document.getElementById('search').addEventListener('input', renderVenues);
+document.getElementById('distSlider').addEventListener('input', renderVenues);
+
+document.querySelectorAll('#modePills .pill').forEach(pill => {
+  pill.addEventListener('click', () => {
+    document.querySelectorAll('#modePills .pill').forEach(p => p.classList.remove('active'));
+    pill.classList.add('active');
+    activeModeFilter = pill.dataset.mode;
+    renderVenues();
+  });
+});
+
+function bindLayerToggle(checkboxId, groupKey) {
+  const cb = document.getElementById(checkboxId);
+  cb.addEventListener('change', () => {
+    if (cb.checked) layerGroups[groupKey].addTo(map);
+    else map.removeLayer(layerGroups[groupKey]);
+  });
+}
+bindLayerToggle('lyrSubway', 'Subway');
+bindLayerToggle('lyrCR', 'Commuter Rail');
+bindLayerToggle('lyrSL', 'Silver Line');
+bindLayerToggle('lyrFerry', 'Ferry');
+bindLayerToggle('lyrBus', 'Bus');
+bindLayerToggle('lyrStations', 'Stations');
+
+document.getElementById('lyrRing').addEventListener('change', () => {
+  const v = MAP_DATA.venues.find(x => x.id === selectedVenueId);
+  drawRing(v);
+});
+
+document.getElementById('toggleBtn').addEventListener('click', () => {
+  document.getElementById('sidebar').classList.toggle('collapsed');
+  setTimeout(() => map.invalidateSize(), 260);
+});
+
+document.getElementById('fitBtn').addEventListener('click', () => {
+  const pts = Array.from(venueMarkers.values()).map(m => m.getLatLng());
+  if (pts.length) map.fitBounds(L.latLngBounds(pts).pad(0.12));
+});
+
+// Initial render + fit bounds to venues
+renderVenues();
+const allPts = MAP_DATA.venues.map(v => [v.lat, v.lng]);
+if (allPts.length) map.fitBounds(L.latLngBounds(allPts).pad(0.12));
+</script>
+</body>
+</html>
