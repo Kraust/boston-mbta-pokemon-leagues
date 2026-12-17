@@ -324,44 +324,74 @@ const MAP_DATA = {"venues":[{"id":"609705967900004F","name":"6241483-THE SQUABBL
 const map = L.map('map', {
   center: [42.3601, -71.0589],
   zoom: 10,
-  zoomControl: false,
-  preferCanvas: true
+  zoomControl: false
 });
 L.control.zoom({ position: 'topright' }).addTo(map);
 
-// Basemaps
-const lightTiles = L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
-  attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
-  maxZoom: 19
-}).addTo(map);
+// Basemaps (all keyless, no API key required)
+const esriLight = L.layerGroup([
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+    attribution: 'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ',
+    maxNativeZoom: 16,
+    maxZoom: 19
+  }),
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {
+    maxNativeZoom: 16,
+    maxZoom: 19
+  })
+]).addTo(map);
 
-const osmTiles = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-  attribution: '&copy; OpenStreetMap contributors',
+const esriStreet = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+  attribution: 'Tiles &copy; Esri &mdash; Source: Esri, DeLorme, NAVTEQ, USGS, Intermap, iPC, NRCAN, Esri Japan, METI, Esri China (Hong Kong), Esri (Thailand), TomTom',
+  maxNativeZoom: 18,
   maxZoom: 19
 });
 
-const darkTiles = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-  attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+const esriDark = L.layerGroup([
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+    attribution: 'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ',
+    maxNativeZoom: 16,
+    maxZoom: 19
+  }),
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {
+    maxNativeZoom: 16,
+    maxZoom: 19
+  })
+]);
+
+const osmTiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '&copy; OpenStreetMap contributors',
+  maxNativeZoom: 19,
   maxZoom: 19
 });
 
 L.control.layers(
-  { 'Clean Light (Default)': lightTiles, 'OpenStreetMap': osmTiles, 'Dark Mode': darkTiles },
+  {
+    'Clean Light (Default)': esriLight,
+    'Street Map (Esri)': esriStreet,
+    'Dark Mode (Esri)': esriDark,
+    'OpenStreetMap': osmTiles
+  },
   {},
   { position: 'topright' }
 ).addTo(map);
 
-// Custom panes so Subway/CR always draw above Buses and Venues always draw on top
+// Custom panes & explicit renderers so Subway/CR always draw above Buses and Venues always draw on top
+map.createPane('ringPane');     map.getPane('ringPane').style.zIndex = 405;
 map.createPane('busPane');      map.getPane('busPane').style.zIndex = 410;
 map.createPane('ferryPane');    map.getPane('ferryPane').style.zIndex = 415;
 map.createPane('crPane');       map.getPane('crPane').style.zIndex = 420;
 map.createPane('slPane');       map.getPane('slPane').style.zIndex = 425;
 map.createPane('subwayPane');   map.getPane('subwayPane').style.zIndex = 430;
 map.createPane('stationPane');  map.getPane('stationPane').style.zIndex = 440;
-map.createPane('ringPane');     map.getPane('ringPane').style.zIndex = 405;
 
-const busCanvas = L.canvas({ pane: 'busPane', padding: 0.5 });
-const stationCanvas = L.canvas({ pane: 'stationPane', padding: 0.5 });
+const ringRenderer    = L.svg({ pane: 'ringPane' });
+const busCanvas       = L.canvas({ pane: 'busPane', padding: 0.5 });
+const ferryRenderer   = L.svg({ pane: 'ferryPane' });
+const crRenderer      = L.svg({ pane: 'crPane' });
+const slRenderer      = L.svg({ pane: 'slPane' });
+const subwayRenderer  = L.svg({ pane: 'subwayPane' });
+const stationCanvas   = L.canvas({ pane: 'stationPane', padding: 0.5 });
 
 const layerGroups = {
   'Bus': L.layerGroup().addTo(map),
@@ -380,11 +410,11 @@ function esc(s) {
 
 // Draw all MBTA routes
 const routeStyles = {
-  'Bus':           { weight: 1.5, opacity: 0.55, pane: 'busPane', renderer: busCanvas },
-  'Ferry':         { weight: 2.5, opacity: 0.85, dashArray: '6,6', pane: 'ferryPane' },
-  'Commuter Rail': { weight: 3.0, opacity: 0.85, pane: 'crPane' },
-  'Silver Line':   { weight: 3.5, opacity: 0.90, pane: 'slPane' },
-  'Subway':        { weight: 4.5, opacity: 0.95, pane: 'subwayPane' }
+  'Bus':           { weight: 1.5, opacity: 0.55, pane: 'busPane',    renderer: busCanvas },
+  'Ferry':         { weight: 2.5, opacity: 0.85, dashArray: '6,6', pane: 'ferryPane', renderer: ferryRenderer },
+  'Commuter Rail': { weight: 3.0, opacity: 0.85, pane: 'crPane',     renderer: crRenderer },
+  'Silver Line':   { weight: 3.5, opacity: 0.90, pane: 'slPane',     renderer: slRenderer },
+  'Subway':        { weight: 4.5, opacity: 0.95, pane: 'subwayPane', renderer: subwayRenderer }
 };
 
 for (const r of MAP_DATA.routes) {
@@ -481,7 +511,8 @@ function drawRing(v) {
     dashArray: '5,5',
     fillColor: '#38bdf8',
     fillOpacity: 0.08,
-    pane: 'ringPane'
+    pane: 'ringPane',
+    renderer: ringRenderer
   }).addTo(layerGroups['Ring']);
 }
 
