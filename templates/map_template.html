@@ -299,7 +299,7 @@
         <label class="layer-item"><input type="checkbox" id="lyrFerry" checked /><span class="swatch dashed"></span>Ferry (8)</label>
         <label class="layer-item"><input type="checkbox" id="lyrBus" checked /><span class="swatch" style="background:#E0A100"></span>Bus Routes (144)</label>
         <label class="layer-item"><input type="checkbox" id="lyrStations" /><span class="swatch dot" style="background:#111; border:1.5px solid #fff"></span>Rail Stations (324)</label>
-        <label class="layer-item" style="grid-column: span 2;"><input type="checkbox" id="lyrRing" checked /><span class="swatch dot" style="background:rgba(56,189,248,0.4); border:1px solid #38bdf8"></span>Show 2-mi radius on selected venue</label>
+        <label class="layer-item" style="grid-column: span 2;"><input type="checkbox" id="lyrRing" checked /><span class="swatch dot" style="background:rgba(56,189,248,0.4); border:1px solid #38bdf8"></span>Show radius ring on selected venue</label>
       </div>
     </div>
 
@@ -481,12 +481,19 @@ function venuePopupHtml(v) {
     railLine = `<div class="popup-row"><b>Nearest Rail/Ferry:</b> ${esc(v.nearest_rail_name)} (${v.nearest_rail_dist.toFixed(2)} mi — ${esc(v.nearest_rail_routes.join(', '))})</div>`;
   }
 
+  const byModeEntries = Object.entries(v.nearest_by_mode || {}).sort((a, b) => a[1].dist - b[1].dist);
+  const byModeHtml = byModeEntries.length
+    ? `<div class="popup-section">${byModeEntries.map(([mode, info]) =>
+        `<div class="popup-row"><b>${esc(mode)}:</b> ${esc(info.stop)} (<b>${info.dist.toFixed(2)} mi</b>)</div>`
+      ).join('')}</div>`
+    : '';
+
   return `<div class="popup-box">
     <h3>${esc(v.name)}</h3>
     <div class="popup-row"><b>Nearest MBTA Stop:</b> ${esc(v.nearest_stop)} (<b>${v.nearest_dist.toFixed(2)} mi</b>)</div>
     <div class="popup-row"><b>Routes Here:</b> ${esc(v.nearest_routes.slice(0, 10).join(', '))}</div>
     ${railLine}
-    <div class="popup-row"><b>Modes within 2 mi:</b> ${esc(v.all_modes_within_2mi.join(', '))}</div>
+    ${byModeHtml}
     <div class="popup-section">
       ${addr ? `<div class="popup-row"><b>Address:</b> ${esc(addr)}</div>` : ''}
       ${owner ? `<div class="popup-row"><b>Owner:</b> ${esc(owner)}</div>` : ''}
@@ -504,8 +511,9 @@ function venuePopupHtml(v) {
 function drawRing(v) {
   layerGroups['Ring'].clearLayers();
   if (!v || !document.getElementById('lyrRing').checked) return;
+  const maxDist = parseFloat(document.getElementById('distSlider').value);
   L.circle([v.lat, v.lng], {
-    radius: 3218.69, // 2 statute miles in meters
+    radius: maxDist * 1609.344, // slider distance in meters
     color: '#38bdf8',
     weight: 1.5,
     dashArray: '5,5',
@@ -535,6 +543,15 @@ function selectVenue(v, fly = true) {
   });
 }
 
+function getEffectiveTransit(v) {
+  if (activeModeFilter === 'ALL') {
+    return { dist: v.nearest_dist, stop: v.nearest_stop, label: 'Nearest' };
+  }
+  const m = (v.nearest_by_mode || {})[activeModeFilter];
+  if (!m) return null;
+  return { dist: m.dist, stop: m.stop, label: `Nearest ${activeModeFilter}` };
+}
+
 function renderVenues() {
   const q = document.getElementById('search').value.trim().toLowerCase();
   const maxDist = parseFloat(document.getElementById('distSlider').value);
@@ -544,28 +561,35 @@ function renderVenues() {
   venueMarkers.clear();
 
   const filtered = MAP_DATA.venues.filter(v => {
-    if (v.nearest_dist > maxDist) return false;
-    if (activeModeFilter !== 'ALL' && !v.all_modes_within_2mi.includes(activeModeFilter)) return false;
+    const eff = getEffectiveTransit(v);
+    if (!eff || eff.dist > maxDist) return false;
     if (q) {
+      const modeStops = Object.values(v.nearest_by_mode || {}).flatMap(x => [x.stop, ...(x.routes || [])]);
       const hay = [
         v.name,
         v.fields['Venue Address'],
         v.fields['Business City'],
         v.nearest_stop,
         v.nearest_rail_name,
-        ...(v.nearest_routes || [])
+        ...(v.nearest_routes || []),
+        ...modeStops
       ].join(' ').toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
   });
 
+  filtered.sort((a, b) => getEffectiveTransit(a).dist - getEffectiveTransit(b).dist);
+
   document.getElementById('countLabel').textContent = `Showing ${filtered.length} of ${MAP_DATA.venues.length} venues`;
 
   const listEl = document.getElementById('venueList');
   listEl.innerHTML = '';
 
+  let selectedStillVisible = false;
   for (const v of filtered) {
+    const eff = getEffectiveTransit(v);
+    if (v.id === selectedVenueId) selectedStillVisible = true;
     const marker = L.marker([v.lat, v.lng], {
       icon: makeVenueIcon(v.id === selectedVenueId),
       zIndexOffset: v.id === selectedVenueId ? 1000 : 500
@@ -578,20 +602,31 @@ function renderVenues() {
     const card = document.createElement('div');
     card.className = 'venue-card' + (v.id === selectedVenueId ? ' selected' : '');
     card.dataset.id = v.id;
-    const badges = v.all_modes_within_2mi.map(m =>
+    const modesInRange = Object.entries(v.nearest_by_mode || {})
+      .filter(([, info]) => info.dist <= maxDist)
+      .sort((a, b) => a[1].dist - b[1].dist)
+      .map(([m]) => m);
+    const badges = modesInRange.map(m =>
       `<span class="badge badge-${m.replace(/\s+/g, '')}">${esc(m)}</span>`
     ).join('');
     card.innerHTML = `
       <div class="vc-top">
         <div class="vc-name">${esc(v.name)}</div>
-        <div class="vc-dist">${v.nearest_dist.toFixed(2)} mi</div>
+        <div class="vc-dist">${eff.dist.toFixed(2)} mi</div>
       </div>
       <div class="vc-addr">${esc(v.fields['Venue Address'] || '')}</div>
-      <div class="vc-stop">Nearest: ${esc(v.nearest_stop)}</div>
+      <div class="vc-stop">${esc(eff.label)}: ${esc(eff.stop)}</div>
       <div class="vc-badges">${badges}</div>
     `;
     card.addEventListener('click', () => selectVenue(v, true));
     listEl.appendChild(card);
+  }
+
+  // Update radius ring to match current slider distance (or clear if selected venue filtered out)
+  if (selectedStillVisible) {
+    drawRing(MAP_DATA.venues.find(x => x.id === selectedVenueId));
+  } else {
+    layerGroups['Ring'].clearLayers();
   }
 }
 

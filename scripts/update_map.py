@@ -438,6 +438,15 @@ def filter_venues(venues, active_stops, stations, radius_miles: float):
             rec["all_modes_within_2mi"] = sorted(
                 [m for m, (d, _) in best_by_mode.items() if d <= radius_miles]
             )
+            rec["nearest_by_mode"] = {
+                m: {
+                    "dist": round(d, 2),
+                    "stop": st_obj["stop_name"],
+                    "routes": st_obj["route_labels"][:10],
+                }
+                for m, (d, st_obj) in sorted(best_by_mode.items())
+                if d <= radius_miles
+            }
             if nearest_rail and nearest_rail[0] <= 15.0:
                 rec["nearest_rail_name"] = nearest_rail[1]["name"]
                 rec["nearest_rail_dist"] = round(nearest_rail[0], 2)
