@@ -190,6 +190,203 @@
     .badge-Bus { background: #b47b00; }
     .badge-Ferry { background: #008EAA; }
 
+    /* Event Filter Panel */
+    .events-box {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      background: #0c1424;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .events-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .events-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+    }
+    .events-status {
+      font-size: 10.5px;
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .events-status .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #64748b;
+      display: inline-block;
+    }
+    .events-status.live .status-dot { background: #22c55e; }
+    .events-status.loading .status-dot { background: #f59e0b; }
+    .events-status.snapshot .status-dot { background: #38bdf8; }
+    .mini-link-btn {
+      background: none;
+      border: none;
+      color: var(--accent);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 0;
+    }
+    .mini-link-btn:hover { text-decoration: underline; }
+    .mini-link-btn:disabled { opacity: 0.5; cursor: default; text-decoration: none; }
+    .event-filter-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+    .ef-label {
+      font-size: 10.5px;
+      color: var(--muted);
+      min-width: 36px;
+      font-weight: 600;
+    }
+    .pill.game-tcg.active { background: #0ea5e9; border-color: #0ea5e9; color: #082f49; }
+    .pill.game-vgc.active { background: #a855f7; border-color: #a855f7; color: #ffffff; }
+    .pill.game-go.active  { background: #10b981; border-color: #10b981; color: #052e16; }
+    .pill.cat-prerelease.active { background: #ec4899; border-color: #ec4899; color: #ffffff; }
+    .pill.cat-cup.active        { background: #f59e0b; border-color: #f59e0b; color: #1c1917; }
+    .pill.cat-challenge.active  { background: #38bdf8; border-color: #38bdf8; color: #082f49; }
+    .pill.cat-league.active     { background: #818cf8; border-color: #818cf8; color: #ffffff; }
+    .window-select {
+      background: #1e293b;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 2px 6px;
+      font-size: 11px;
+      cursor: pointer;
+      outline: none;
+    }
+    .window-select:focus { border-color: var(--accent); }
+
+    /* Event badges in cards & popups */
+    .vc-events {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 6px;
+      padding-top: 5px;
+      border-top: 1px solid rgba(148, 163, 184, 0.14);
+    }
+    .ev-badge {
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+    .ev-badge-prerelease { background: rgba(236, 72, 153, 0.22); color: #f472b6; border: 1px solid rgba(236, 72, 153, 0.4); }
+    .ev-badge-cup        { background: rgba(245, 158, 11, 0.22); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.45); }
+    .ev-badge-challenge  { background: rgba(56, 189, 248, 0.20); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.4); }
+    .ev-badge-league     { background: rgba(129, 140, 248, 0.18); color: #a5b4fc; border: 1px solid rgba(129, 140, 248, 0.35); }
+    .vc-next-ev {
+      font-size: 11px;
+      color: #e2e8f0;
+      margin-top: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .vc-next-ev span { color: var(--muted); }
+
+    /* Popup events list */
+    .popup-events-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 5px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #0f172a;
+    }
+    .popup-events-list {
+      max-height: 170px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding-right: 2px;
+    }
+    .popup-ev-item {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      padding: 4px 6px;
+      font-size: 11.5px;
+      line-height: 1.35;
+    }
+    .popup-ev-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .popup-ev-date { font-weight: 700; color: #0f172a; white-space: nowrap; }
+    .popup-ev-tag {
+      font-size: 9.5px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 4px;
+      white-space: nowrap;
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+    }
+    .popup-ev-tag.cat-prerelease { background: #fce7f3; color: #be185d; }
+    .popup-ev-tag.cat-cup        { background: #fef3c7; color: #b45309; }
+    .popup-ev-tag.cat-challenge  { background: #e0f2fe; color: #0369a1; }
+    .popup-ev-tag.cat-league     { background: #eef2ff; color: #4338ca; }
+    .popup-ev-name { color: #334155; margin-top: 1px; }
+    .popup-ev-name a { color: #0284c7; text-decoration: none; font-weight: 600; }
+    .popup-ev-name a:hover { text-decoration: underline; }
+    .popup-ev-more {
+      margin-top: 4px;
+      background: none;
+      border: none;
+      color: #0284c7;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 0;
+    }
+    .popup-ev-more:hover { text-decoration: underline; }
+
+    /* Pin corner badge */
+    .venue-pin-wrap { position: relative; width: 100%; height: 100%; }
+    .venue-pin-badge {
+      position: absolute;
+      top: -6px;
+      right: -7px;
+      min-width: 15px;
+      height: 15px;
+      padding: 0 3px;
+      border-radius: 999px;
+      font-size: 9.5px;
+      font-weight: 800;
+      line-height: 15px;
+      text-align: center;
+      color: #ffffff;
+      border: 1.5px solid #ffffff;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.45);
+      pointer-events: none;
+    }
+    .venue-pin-badge.tier-prerelease { background: #ec4899; }
+    .venue-pin-badge.tier-cup        { background: #d97706; }
+    .venue-pin-badge.tier-challenge  { background: #0284c7; }
+    .venue-pin-badge.tier-league     { background: #6366f1; }
+
     /* Map */
     #mapWrap { flex: 1; position: relative; height: 100%; }
     #map { height: 100%; width: 100%; }
@@ -274,7 +471,7 @@
     </div>
 
     <div class="controls">
-      <input id="search" type="text" placeholder="Search venue, city, address, or route..." />
+      <input id="search" type="text" placeholder="Search venue, city, address, route, or event..." />
       <div class="slider-row">
         <span>Max distance:</span>
         <input id="distSlider" type="range" min="0.25" max="2.0" step="0.05" value="2.0" />
@@ -287,6 +484,38 @@
         <span class="pill" data-mode="Commuter Rail">Commuter Rail</span>
         <span class="pill" data-mode="Bus">Bus</span>
         <span class="pill" data-mode="Ferry">Ferry</span>
+      </div>
+    </div>
+
+    <div class="events-box">
+      <div class="events-header">
+        <span class="layers-title" style="margin-bottom:0;">Play! Pokemon Events</span>
+        <div class="events-header-actions">
+          <span id="eventsStatus" class="events-status" title="Events sourced from pokedata.ovh">
+            <span class="status-dot"></span><span id="eventsStatusText">Snapshot</span>
+          </span>
+          <button id="refreshEventsBtn" class="mini-link-btn" title="Fetch live events from pokedata.ovh">↻</button>
+          <button id="clearEventsBtn" class="mini-link-btn" style="display:none;">Clear</button>
+        </div>
+      </div>
+      <div class="event-filter-row" id="gamePills">
+        <span class="ef-label">Game</span>
+        <span class="pill game-tcg" data-game="tcg">TCG</span>
+        <span class="pill game-vgc" data-game="vgc">VGC</span>
+        <span class="pill game-go" data-game="go">GO</span>
+        <select id="eventWindowSelect" class="window-select" title="Filter upcoming event date range" style="margin-left:auto;">
+          <option value="all">All dates</option>
+          <option value="7">Next 7d</option>
+          <option value="14">Next 14d</option>
+          <option value="30">Next 30d</option>
+        </select>
+      </div>
+      <div class="event-filter-row" id="catPills">
+        <span class="ef-label">Type</span>
+        <span class="pill cat-prerelease" data-cat="prerelease">Prerelease</span>
+        <span class="pill cat-cup" data-cat="cup">Cup</span>
+        <span class="pill cat-challenge" data-cat="challenge">Challenge</span>
+        <span class="pill cat-league" data-cat="league">League</span>
       </div>
     </div>
 
@@ -475,19 +704,127 @@ for (const s of MAP_DATA.stations) {
 // Venue markers & interactive state
 let selectedVenueId = null;
 let activeModeFilter = 'ALL';
+const activeGames = new Set();        // subset of 'tcg', 'vgc', 'go' (empty = any)
+const activeCategories = new Set();   // subset of 'prerelease', 'cup', 'challenge', 'league' (empty = any)
+let activeEventWindow = 'all';        // 'all' | '7' | '14' | '30'
 const venueMarkers = new Map();
 
-function makeVenueIcon(isSelected) {
+const GAME_LABELS = { tcg: 'TCG', vgc: 'VGC', go: 'GO' };
+const CAT_LABELS = { prerelease: 'Prerelease', cup: 'Cup', challenge: 'Challenge', league: 'League' };
+const CAT_ORDER = ['prerelease', 'cup', 'challenge', 'league'];
+const CAT_RANK = { prerelease: 0, cup: 1, challenge: 2, league: 3 };
+const POKEDATA_CSV_URL = 'https://www.pokedata.ovh/events/tocsv.php';
+
+function getTodayET() {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/New_York',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).format(new Date());
+  } catch (_) {
+    return new Date().toISOString().slice(0, 10);
+  }
+}
+
+function addDaysYMD(ymd, days) {
+  const [y, m, d] = ymd.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + days));
+  return dt.toISOString().slice(0, 10);
+}
+
+function isEventFilterActive() {
+  return activeGames.size > 0 || activeCategories.size > 0 || activeEventWindow !== 'all';
+}
+
+function getMatchingEvents(v) {
+  const all = v.events || [];
+  if (!all.length) return [];
+  const today = getTodayET();
+  const maxDate = activeEventWindow !== 'all' ? addDaysYMD(today, parseInt(activeEventWindow, 10)) : null;
+  return all.filter(ev => {
+    if (ev.d && ev.d < today) return false;
+    if (maxDate && ev.d && ev.d > maxDate) return false;
+    if (activeGames.size > 0 && !activeGames.has(ev.g)) return false;
+    if (activeCategories.size > 0 && !activeCategories.has(ev.c)) return false;
+    return true;
+  });
+}
+
+function formatEventDate(ymd) {
+  if (!ymd || ymd.length < 10) return ymd || '';
+  const [y, m, d] = ymd.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+  try {
+    return new Intl.DateTimeFormat('en-US', {
+      timeZone: 'UTC',
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric'
+    }).format(dt);
+  } catch (_) {
+    return ymd;
+  }
+}
+
+function formatEventTime(hm) {
+  if (!hm || !hm.includes(':')) return '';
+  const [hRaw, min] = hm.split(':');
+  const h = parseInt(hRaw, 10);
+  if (Number.isNaN(h)) return hm;
+  const suffix = h >= 12 ? 'PM' : 'AM';
+  const h12 = ((h + 11) % 12) + 1;
+  return `${h12}:${min} ${suffix}`;
+}
+
+function getPinBadgeInfo(v) {
+  const matching = getMatchingEvents(v);
+  if (!matching.length) return null;
+  const filterOn = isEventFilterActive();
+  const premier = matching.filter(e => e.c !== 'league');
+  const pool = filterOn ? matching : premier;
+  if (!pool.length) return null;
+  let bestTier = 'league';
+  for (const e of pool) {
+    if (CAT_RANK[e.c] < CAT_RANK[bestTier]) bestTier = e.c;
+  }
+  return { count: pool.length, tier: bestTier };
+}
+
+function makeVenueIcon(isSelected, v) {
+  const badge = v ? getPinBadgeInfo(v) : null;
+  const badgeHtml = badge
+    ? `<span class="venue-pin-badge tier-${badge.tier}">${badge.count > 99 ? '99+' : badge.count}</span>`
+    : '';
   return L.divIcon({
     className: '',
-    html: `<div class="venue-marker${isSelected ? ' selected' : ''}"></div>`,
+    html: `<div class="venue-pin-wrap"><div class="venue-marker${isSelected ? ' selected' : ''}"></div>${badgeHtml}</div>`,
     iconSize: isSelected ? [26, 26] : [22, 22],
     iconAnchor: isSelected ? [13, 26] : [11, 22],
     popupAnchor: [0, -24]
   });
 }
 
-function venuePopupHtml(v) {
+function buildPopupEventItemHtml(ev) {
+  const dateLabel = formatEventDate(ev.d);
+  const timeLabel = formatEventTime(ev.t);
+  const tagText = `${GAME_LABELS[ev.g] || ev.g.toUpperCase()} ${CAT_LABELS[ev.c] || ev.c}`;
+  const defaultTitle = ev.c === 'league' ? `${GAME_LABELS[ev.g] || ''} Pokemon League`.trim() : tagText;
+  const titleText = ev.n || defaultTitle;
+  const titleHtml = ev.u
+    ? `<a href="https://www.pokemon.com/us/pokemon-trainer-club/play-pokemon-tournaments/${encodeURIComponent(ev.u)}/" target="_blank" rel="noopener">${esc(titleText)} ↗</a>`
+    : esc(titleText);
+  return `<div class="popup-ev-item">
+    <div class="popup-ev-top">
+      <span class="popup-ev-date">${esc(dateLabel)}${timeLabel ? ' · ' + esc(timeLabel) : ''}</span>
+      <span class="popup-ev-tag cat-${esc(ev.c)}">${esc(tagText)}</span>
+    </div>
+    <div class="popup-ev-name">${titleHtml}</div>
+  </div>`;
+}
+
+function venuePopupHtml(v, showAllEvents = false) {
   const f = v.fields || {};
   const addr = f['Venue Address'] || '';
   const owner = f['League Owner'] || '';
@@ -496,6 +833,7 @@ function venuePopupHtml(v) {
   const approved = f['League Approval Date'] || '';
   const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(v.lat + ',' + v.lng)}`;
   const transitUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(addr || (v.lat + ',' + v.lng))}&travelmode=transit`;
+  const locatorUrl = 'https://events.pokemon.com/EventLocator/?locale=en-us';
 
   let railLine = '';
   if (v.nearest_rail_name) {
@@ -509,12 +847,43 @@ function venuePopupHtml(v) {
       ).join('')}</div>`
     : '';
 
+  const matchingEvents = getMatchingEvents(v);
+  let eventsHtml = '';
+  if (matchingEvents.length) {
+    let visibleEvents = matchingEvents;
+    let hiddenCount = 0;
+    if (!showAllEvents) {
+      const premier = matchingEvents.filter(e => e.c !== 'league');
+      const leagues = matchingEvents.filter(e => e.c === 'league');
+      const keptLeagues = leagues.slice(0, premier.length ? 3 : 5);
+      if (leagues.length > keptLeagues.length) {
+        hiddenCount = leagues.length - keptLeagues.length;
+        const keptSet = new Set([...premier, ...keptLeagues]);
+        visibleEvents = matchingEvents.filter(e => keptSet.has(e));
+      }
+    }
+    const headerLabel = isEventFilterActive() ? 'Matching Events' : 'Upcoming Events';
+    eventsHtml = `<div class="popup-section">
+      <div class="popup-events-head">
+        <span>${headerLabel} (${matchingEvents.length})</span>
+        <span style="font-size:10px;font-weight:500;color:#64748b;">via pokedata.ovh</span>
+      </div>
+      <div class="popup-events-list">${visibleEvents.map(buildPopupEventItemHtml).join('')}</div>
+      ${hiddenCount > 0 ? `<button class="popup-ev-more" data-expand-venue="${esc(v.id)}">Show all ${matchingEvents.length} events (+${hiddenCount} more league dates)</button>` : ''}
+    </div>`;
+  } else {
+    eventsHtml = `<div class="popup-section">
+      <div class="popup-row" style="color:#64748b;"><b>Upcoming Events:</b> None listed on pokedata.ovh</div>
+    </div>`;
+  }
+
   return `<div class="popup-box">
     <h3>${esc(v.name)}</h3>
     <div class="popup-row"><b>Nearest MBTA Stop:</b> ${esc(v.nearest_stop)} (<b>${v.nearest_dist.toFixed(2)} mi</b>)</div>
     <div class="popup-row"><b>Routes Here:</b> ${esc(v.nearest_routes.slice(0, 10).join(', '))}</div>
     ${railLine}
     ${byModeHtml}
+    ${eventsHtml}
     <div class="popup-section">
       ${addr ? `<div class="popup-row"><b>Address:</b> ${esc(addr)}</div>` : ''}
       ${owner ? `<div class="popup-row"><b>Owner:</b> ${esc(owner)}</div>` : ''}
@@ -522,9 +891,10 @@ function venuePopupHtml(v) {
       ${phone ? `<div class="popup-row"><b>Phone:</b> ${esc(phone)}</div>` : ''}
       ${approved ? `<div class="popup-row"><b>Approved:</b> ${esc(approved)}</div>` : ''}
     </div>
-    <div class="popup-links">
-      <a class="popup-btn" href="${mapsUrl}" target="_blank" rel="noopener">Google Maps</a>
-      <a class="popup-btn transit" href="${transitUrl}" target="_blank" rel="noopener">MBTA Directions</a>
+    <div class="popup-links" style="gap:6px;">
+      <a class="popup-btn" href="${mapsUrl}" target="_blank" rel="noopener">Maps</a>
+      <a class="popup-btn transit" href="${transitUrl}" target="_blank" rel="noopener">MBTA Transit</a>
+      <a class="popup-btn" style="background:#0f766e;" href="${locatorUrl}" target="_blank" rel="noopener">Event Locator</a>
     </div>
   </div>`;
 }
@@ -547,12 +917,13 @@ function drawRing(v) {
 
 function selectVenue(v, fly = true) {
   if (selectedVenueId && venueMarkers.has(selectedVenueId)) {
-    venueMarkers.get(selectedVenueId).setIcon(makeVenueIcon(false));
+    const prevVenue = MAP_DATA.venues.find(x => x.id === selectedVenueId);
+    venueMarkers.get(selectedVenueId).setIcon(makeVenueIcon(false, prevVenue));
   }
   selectedVenueId = v.id;
   const marker = venueMarkers.get(v.id);
   if (marker) {
-    marker.setIcon(makeVenueIcon(true));
+    marker.setIcon(makeVenueIcon(true, v));
     if (fly) {
       map.flyTo([v.lat, v.lng], Math.max(map.getZoom(), 13), { duration: 0.6 });
     }
@@ -574,10 +945,40 @@ function getEffectiveTransit(v) {
   return { dist: m.dist, stop: m.stop, label: `Nearest ${activeModeFilter}` };
 }
 
+function summarizeCardEvents(matching) {
+  if (!matching.length) return '';
+  const counts = new Map();
+  for (const ev of matching) {
+    const key = `${ev.g}|${ev.c}`;
+    counts.set(key, (counts.get(key) || 0) + 1);
+  }
+  const entries = Array.from(counts.entries()).sort((a, b) => {
+    const [ga, ca] = a[0].split('|');
+    const [gb, cb] = b[0].split('|');
+    if (CAT_RANK[ca] !== CAT_RANK[cb]) return CAT_RANK[ca] - CAT_RANK[cb];
+    return ga.localeCompare(gb);
+  });
+  const badges = entries.map(([key, cnt]) => {
+    const [g, c] = key.split('|');
+    return `<span class="ev-badge ev-badge-${c}">${GAME_LABELS[g] || g.toUpperCase()} ${CAT_LABELS[c] || c} (${cnt})</span>`;
+  }).join('');
+
+  // Pick next highlighted event (prefer soonest premier event if no explicit league-only filter)
+  const premier = matching.find(e => e.c !== 'league');
+  const nextEv = (isEventFilterActive() || !premier) ? matching[0] : premier;
+  const nextTitle = nextEv.n || `${GAME_LABELS[nextEv.g] || ''} ${CAT_LABELS[nextEv.c] || ''}`.trim();
+  const nextLine = `<div class="vc-next-ev"><span>Next:</span> ${esc(formatEventDate(nextEv.d))} · ${esc(nextTitle)}</div>`;
+  return `<div class="vc-events">${badges}</div>${nextLine}`;
+}
+
 function renderVenues() {
   const q = document.getElementById('search').value.trim().toLowerCase();
   const maxDist = parseFloat(document.getElementById('distSlider').value);
+  const eventFilterOn = isEventFilterActive();
   document.getElementById('distVal').textContent = maxDist.toFixed(2) + ' mi';
+  document.getElementById('clearEventsBtn').style.display = eventFilterOn ? 'inline' : 'none';
+
+  const prevPopupOpen = Boolean(selectedVenueId && venueMarkers.get(selectedVenueId) && venueMarkers.get(selectedVenueId).isPopupOpen());
 
   layerGroups['Venues'].clearLayers();
   venueMarkers.clear();
@@ -585,8 +986,11 @@ function renderVenues() {
   const filtered = MAP_DATA.venues.filter(v => {
     const eff = getEffectiveTransit(v);
     if (!eff || eff.dist > maxDist) return false;
+    const matchingEvents = getMatchingEvents(v);
+    if (eventFilterOn && matchingEvents.length === 0) return false;
     if (q) {
       const modeStops = Object.values(v.nearest_by_mode || {}).flatMap(x => [x.stop, ...(x.routes || [])]);
+      const evTerms = matchingEvents.flatMap(e => [e.n || '', GAME_LABELS[e.g] || e.g, CAT_LABELS[e.c] || e.c]);
       const hay = [
         v.name,
         v.fields['Venue Address'],
@@ -594,7 +998,8 @@ function renderVenues() {
         v.nearest_stop,
         v.nearest_rail_name,
         ...(v.nearest_routes || []),
-        ...modeStops
+        ...modeStops,
+        ...evTerms
       ].join(' ').toLowerCase();
       if (!hay.includes(q)) return false;
     }
@@ -603,7 +1008,10 @@ function renderVenues() {
 
   filtered.sort((a, b) => getEffectiveTransit(a).dist - getEffectiveTransit(b).dist);
 
-  document.getElementById('countLabel').textContent = `Showing ${filtered.length} of ${MAP_DATA.venues.length} venues`;
+  const totalMatchingEvents = filtered.reduce((acc, v) => acc + getMatchingEvents(v).length, 0);
+  document.getElementById('countLabel').textContent = eventFilterOn
+    ? `Showing ${filtered.length} of ${MAP_DATA.venues.length} venues · ${totalMatchingEvents} events`
+    : `Showing ${filtered.length} of ${MAP_DATA.venues.length} venues`;
 
   const listEl = document.getElementById('venueList');
   listEl.innerHTML = '';
@@ -611,12 +1019,13 @@ function renderVenues() {
   let selectedStillVisible = false;
   for (const v of filtered) {
     const eff = getEffectiveTransit(v);
+    const matchingEvents = getMatchingEvents(v);
     if (v.id === selectedVenueId) selectedStillVisible = true;
     const marker = L.marker([v.lat, v.lng], {
-      icon: makeVenueIcon(v.id === selectedVenueId),
-      zIndexOffset: v.id === selectedVenueId ? 1000 : 500
+      icon: makeVenueIcon(v.id === selectedVenueId, v),
+      zIndexOffset: v.id === selectedVenueId ? 1000 : (matchingEvents.some(e => e.c !== 'league') ? 650 : 500)
     });
-    marker.bindPopup(venuePopupHtml(v), { maxWidth: 330 });
+    marker.bindPopup(() => venuePopupHtml(v, false), { maxWidth: 340 });
     marker.on('click', () => selectVenue(v, false));
     marker.addTo(layerGroups['Venues']);
     venueMarkers.set(v.id, marker);
@@ -639,6 +1048,7 @@ function renderVenues() {
       <div class="vc-addr">${esc(v.fields['Venue Address'] || '')}</div>
       <div class="vc-stop">${esc(eff.label)}: ${esc(eff.stop)}</div>
       <div class="vc-badges">${badges}</div>
+      ${summarizeCardEvents(matchingEvents)}
     `;
     card.addEventListener('click', () => selectVenue(v, true));
     listEl.appendChild(card);
@@ -646,9 +1056,306 @@ function renderVenues() {
 
   // Update radius ring to match current slider distance (or clear if selected venue filtered out)
   if (selectedStillVisible) {
-    drawRing(MAP_DATA.venues.find(x => x.id === selectedVenueId));
+    const selVenue = MAP_DATA.venues.find(x => x.id === selectedVenueId);
+    drawRing(selVenue);
+    if (prevPopupOpen && venueMarkers.has(selectedVenueId)) {
+      venueMarkers.get(selectedVenueId).openPopup();
+    }
   } else {
     layerGroups['Ring'].clearLayers();
+  }
+}
+
+// Handle "Show all N events" button inside Leaflet popups
+map.getContainer().addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-expand-venue]');
+  if (!btn) return;
+  const vid = btn.dataset.expandVenue;
+  const v = MAP_DATA.venues.find(x => x.id === vid);
+  const marker = venueMarkers.get(vid);
+  if (v && marker) {
+    marker.setPopupContent(venuePopupHtml(v, true));
+  }
+});
+
+// =============================================================================
+// Live Event Refresh from pokedata.ovh (CORS-enabled CSV endpoint)
+// =============================================================================
+function setEventsStatus(state, text, title) {
+  const el = document.getElementById('eventsStatus');
+  const txt = document.getElementById('eventsStatusText');
+  el.className = 'events-status ' + state;
+  txt.textContent = text;
+  if (title) el.title = title;
+}
+
+function initEventsStatusFromSnapshot() {
+  const meta = MAP_DATA.events_meta;
+  const total = MAP_DATA.venues.reduce((acc, v) => acc + getMatchingEvents(v).length, 0);
+  if (meta && meta.fetched_at) {
+    const d = meta.fetched_at.slice(5, 10);
+    setEventsStatus('snapshot', `Cached ${d} (${total})`, `Baked snapshot from ${meta.source} at ${meta.fetched_at}`);
+  } else if (total > 0) {
+    setEventsStatus('snapshot', `Cached (${total})`, 'Baked event snapshot');
+  } else {
+    setEventsStatus('', 'No cache', 'No cached events');
+  }
+}
+
+function parseSemicolonCsv(text) {
+  const rows = [];
+  let row = [];
+  let field = '';
+  let inQuotes = false;
+  const s = text.replace(/^\uFEFF/, '');
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (s[i + 1] === '"') {
+          field += '"';
+          i++;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        field += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ';') {
+      row.push(field);
+      field = '';
+    } else if (ch === '\r') {
+      if (s[i + 1] === '\n') i++;
+      row.push(field);
+      rows.push(row);
+      row = [];
+      field = '';
+    } else if (ch === '\n') {
+      row.push(field);
+      rows.push(row);
+      row = [];
+      field = '';
+    } else {
+      field += ch;
+    }
+  }
+  if (field.length > 0 || row.length > 0) {
+    row.push(field);
+    rows.push(row);
+  }
+  if (!rows.length) return [];
+  const header = rows[0].map(h => h.trim());
+  const out = [];
+  for (let r = 1; r < rows.length; r++) {
+    if (rows[r].length < 3) continue;
+    const obj = {};
+    for (let c = 0; c < header.length; c++) {
+      obj[header[c]] = rows[r][c] ?? '';
+    }
+    out.push(obj);
+  }
+  return out;
+}
+
+function classifyPokedataType(rawType) {
+  const key = (rawType || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const exact = {
+    'league cup': ['tcg', 'cup'],
+    'league challenge': ['tcg', 'challenge'],
+    'pre release': ['tcg', 'prerelease'],
+    'prerelease': ['tcg', 'prerelease'],
+    'nonpremier tcg': ['tcg', 'league'],
+    'league cup vg': ['vgc', 'cup'],
+    'league challenge vg': ['vgc', 'challenge'],
+    'premier challenge': ['vgc', 'challenge'],
+    'midseason showdown': ['vgc', 'cup'],
+    'nonpremier vg': ['vgc', 'league'],
+    'go cup': ['go', 'cup'],
+    'go challenge': ['go', 'challenge'],
+    'nonpremier go': ['go', 'league']
+  };
+  if (exact[key]) return exact[key];
+  if (!key) return null;
+  const words = key.split(' ');
+  const game = words.includes('go') ? 'go' : ((words.includes('vg') || words.includes('vgc')) ? 'vgc' : 'tcg');
+  const cat = key.includes('release') ? 'prerelease'
+    : ((key.includes('cup') || key.includes('midseason')) ? 'cup'
+    : ((key.includes('challenge') || key.includes('premier')) ? 'challenge' : 'league'));
+  return [game, cat];
+}
+
+function normalizePokedataDateTime(dateStr, whenStr, hasPokemonUrl) {
+  const rawWhen = (whenStr || '').trim();
+  const rawDate = (dateStr || '').trim().slice(0, 10);
+  if (rawWhen && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(rawWhen)) {
+    if (!hasPokemonUrl) {
+      const utcDate = new Date(rawWhen.slice(0, 19).replace(' ', 'T') + 'Z');
+      if (!Number.isNaN(utcDate.getTime())) {
+        try {
+          const parts = new Intl.DateTimeFormat('en-CA', {
+            timeZone: 'America/New_York',
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit',
+            hourCycle: 'h23'
+          }).formatToParts(utcDate);
+          const p = Object.fromEntries(parts.map(x => [x.type, x.value]));
+          return { d: `${p.year}-${p.month}-${p.day}`, t: `${p.hour}:${p.minute}` };
+        } catch (_) {}
+      }
+    }
+    return { d: rawWhen.slice(0, 10), t: rawWhen.slice(11, 16) };
+  }
+  return { d: rawDate, t: '' };
+}
+
+function haversineMilesJs(lat1, lon1, lat2, lon2) {
+  const r = 3958.7613;
+  const toRad = d => (d * Math.PI) / 180;
+  const dPhi = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a = Math.sin(dPhi / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return 2 * r * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function normTokensJs(s) {
+  const stop = new Set(['the', 'and', 'of', 'games', 'gaming', 'cards', 'comics', 'collectibles', 'llc', 'inc', 'tcg']);
+  return new Set((String(s || '').toLowerCase().match(/[a-z0-9]+/g) || []).filter(t => t.length >= 3 && !stop.has(t)));
+}
+
+let isFetchingEvents = false;
+async function fetchLiveEventsFromPokedata(isManual = false) {
+  if (isFetchingEvents) return;
+  isFetchingEvents = true;
+  const btn = document.getElementById('refreshEventsBtn');
+  btn.disabled = true;
+  setEventsStatus('loading', 'Updating…', 'Fetching live events from pokedata.ovh');
+  try {
+    const body = new URLSearchParams({
+      past: 'false',
+      country: 'US',
+      city: '',
+      shop: '',
+      league: '',
+      states: JSON.stringify(['Massachusetts', 'Rhode Island']),
+      postcode: '',
+      cups: 'true',
+      challenges: 'true',
+      vcups: 'true',
+      vchallenges: 'true',
+      prereleases: 'true',
+      premier: 'false',
+      go: 'true',
+      gocup: 'true',
+      mss: 'false',
+      ftcg: 'true',
+      fvg: 'true',
+      fgo: 'true',
+      latitude: '',
+      longitude: '',
+      radius: '',
+      unit: 'miles'
+    });
+    const resp = await fetch(POKEDATA_CSV_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: body.toString()
+    });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const csvText = await resp.text();
+    if (!csvText.trimStart().startsWith('type;')) {
+      throw new Error('Unexpected response format');
+    }
+    const rows = parseSemicolonCsv(csvText);
+
+    const byLeagueId = new Map();
+    const freshByVenue = new Map();
+    const seenByVenue = new Map();
+    for (const v of MAP_DATA.venues) {
+      const lid = getVenueSlug(v);
+      if (lid) byLeagueId.set(lid, v);
+      freshByVenue.set(v.id, []);
+      seenByVenue.set(v.id, new Set());
+    }
+
+    let matchedTotal = 0;
+    for (const row of rows) {
+      const cls = classifyPokedataType(row.type);
+      if (!cls) continue;
+      const [g, c] = cls;
+      const lid = String(row.league || '').trim().replace(/\.0$/, '');
+      let venue = byLeagueId.get(lid) || null;
+      if (!venue && row.latitude && row.longitude) {
+        const elat = parseFloat(row.latitude);
+        const elng = parseFloat(row.longitude);
+        if (Number.isFinite(elat) && Number.isFinite(elng)) {
+          const rToks = normTokensJs(row.shop);
+          const rNum = (String(row.street_adress || '').match(/^\s*(\d+)/) || [])[1] || '';
+          for (const cand of MAP_DATA.venues) {
+            if (haversineMilesJs(cand.lat, cand.lng, elat, elng) <= 0.12) {
+              const cToks = normTokensJs(cand.name);
+              const cNum = (String((cand.fields || {})['Venue Address'] || '').match(/^\s*(\d+)/) || [])[1] || '';
+              let tokOverlap = false;
+              for (const t of rToks) if (cToks.has(t)) { tokOverlap = true; break; }
+              if (tokOverlap || (rNum && rNum === cNum)) {
+                venue = cand;
+                break;
+              }
+            }
+          }
+        }
+      }
+      if (!venue) continue;
+
+      const pUrl = String(row.pokemon_url || '').trim();
+      const { d, t } = normalizePokedataDateTime(row.date, row.when, Boolean(pUrl));
+      if (!d) continue;
+      const name = String(row.name || '').trim();
+      const dedupeKey = String(row.guid || '').trim() || `${g}|${c}|${d}|${t}|${name}|${pUrl}`;
+      const seen = seenByVenue.get(venue.id);
+      if (seen.has(dedupeKey)) continue;
+      seen.add(dedupeKey);
+
+      const ev = { g, c, d };
+      if (t) ev.t = t;
+      if (name) ev.n = name;
+      if (pUrl) ev.u = pUrl;
+      freshByVenue.get(venue.id).push(ev);
+      matchedTotal++;
+    }
+
+    for (const v of MAP_DATA.venues) {
+      const list = freshByVenue.get(v.id) || [];
+      list.sort((a, b) =>
+        a.d.localeCompare(b.d) ||
+        (a.t || '99:99').localeCompare(b.t || '99:99') ||
+        (CAT_RANK[a.c] - CAT_RANK[b.c]) ||
+        (a.n || '').localeCompare(b.n || '')
+      );
+      v.events = list;
+    }
+
+    MAP_DATA.events_meta = {
+      source: 'pokedata.ovh',
+      fetched_at: new Date().toISOString(),
+      total_events: matchedTotal
+    };
+    const nowTime = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    setEventsStatus('live', `Live (${matchedTotal})`, `Live events refreshed from pokedata.ovh at ${nowTime}`);
+    renderVenues();
+  } catch (err) {
+    if (isManual) {
+      setEventsStatus('snapshot', 'Refresh failed', `Could not reach pokedata.ovh (${err.message}); keeping cached snapshot`);
+    } else {
+      initEventsStatusFromSnapshot();
+    }
+  } finally {
+    isFetchingEvents = false;
+    btn.disabled = false;
   }
 }
 
@@ -658,6 +1365,9 @@ function renderVenues() {
 //   q / search         : search text
 //   dist / distance / radius / maxDist : max distance in miles (0.25 - 2.00)
 //   mode               : all | subway | silver | cr | bus | ferry (aliases supported)
+//   game / games       : comma-separated subset of tcg,vgc,go
+//   event / events / type / category : comma-separated subset of prerelease,cup,challenge,league
+//   window / days      : 7 | 14 | 30 | all
 //   layers             : comma-separated subset of subway,cr,sl,ferry,bus,stations,ring (or "none")
 //   basemap / base / theme : light | street | dark | osm
 //   venue / store / league : League ID, internal ID, or partial venue name
@@ -696,6 +1406,23 @@ function normalizeModeParam(raw) {
   return null;
 }
 
+function normalizeGameParam(raw) {
+  const s = (raw || '').trim().toLowerCase().replace(/[\s_-]+/g, '');
+  if (s === 'tcg' || s === 'cards') return 'tcg';
+  if (s === 'vgc' || s === 'vg' || s === 'video' || s === 'videogame') return 'vgc';
+  if (s === 'go' || s === 'pogo' || s === 'pokemongo') return 'go';
+  return null;
+}
+
+function normalizeCatParam(raw) {
+  const s = (raw || '').trim().toLowerCase().replace(/[\s_-]+/g, '');
+  if (s === 'prerelease' || s === 'pre' || s === 'prereleases') return 'prerelease';
+  if (s === 'cup' || s === 'cups' || s === 'leaguecup') return 'cup';
+  if (s === 'challenge' || s === 'challenges' || s === 'leaguechallenge') return 'challenge';
+  if (s === 'league' || s === 'leagues' || s === 'friendly' || s === 'nonpremier') return 'league';
+  return null;
+}
+
 function normalizeLayerKey(raw) {
   const s = raw.trim().toLowerCase().replace(/[\s_-]+/g, '');
   if (s === 'subway' || s === 'rapidtransit') return 'subway';
@@ -728,6 +1455,20 @@ function syncUrl() {
 
     if (activeModeFilter !== 'ALL') params.set('mode', MODE_TO_PARAM[activeModeFilter] || activeModeFilter.toLowerCase());
 
+    if (activeGames.size > 0) {
+      const orderedGames = ['tcg', 'vgc', 'go'].filter(g => activeGames.has(g));
+      params.set('game', orderedGames.join(','));
+    }
+
+    if (activeCategories.size > 0) {
+      const orderedCats = CAT_ORDER.filter(c => activeCategories.has(c));
+      params.set('event', orderedCats.join(','));
+    }
+
+    if (activeEventWindow !== 'all') {
+      params.set('window', activeEventWindow);
+    }
+
     const activeLayers = LAYER_CONFIG.filter(l => document.getElementById(l.cbId).checked).map(l => l.key);
     const layersStr = activeLayers.length ? activeLayers.join(',') : 'none';
     if (layersStr !== DEFAULT_LAYERS_STR) params.set('layers', layersStr);
@@ -749,6 +1490,16 @@ function syncUrl() {
   } catch (_) {
     // Ignore history API errors under restrictive file:// origins
   }
+}
+
+function syncEventFilterUI() {
+  document.querySelectorAll('#gamePills .pill').forEach(p => {
+    p.classList.toggle('active', activeGames.has(p.dataset.game));
+  });
+  document.querySelectorAll('#catPills .pill').forEach(p => {
+    p.classList.toggle('active', activeCategories.has(p.dataset.cat));
+  });
+  document.getElementById('eventWindowSelect').value = activeEventWindow;
 }
 
 function applyLayerCheckbox(cfg) {
@@ -787,6 +1538,31 @@ function applyQueryParamsOnLoad() {
       p.classList.toggle('active', p.dataset.mode === activeModeFilter);
     });
   }
+
+  // Event game filter
+  const gameRaw = params.get('game') ?? params.get('games');
+  if (gameRaw) {
+    for (const tok of gameRaw.split(',')) {
+      const g = normalizeGameParam(tok);
+      if (g) activeGames.add(g);
+    }
+  }
+
+  // Event category filter
+  const catRaw = params.get('event') ?? params.get('events') ?? params.get('type') ?? params.get('types') ?? params.get('category');
+  if (catRaw) {
+    for (const tok of catRaw.split(',')) {
+      const c = normalizeCatParam(tok);
+      if (c) activeCategories.add(c);
+    }
+  }
+
+  // Event date window
+  const winRaw = (params.get('window') ?? params.get('days') ?? params.get('range') ?? '').trim().toLowerCase().replace(/d$/, '');
+  if (['7', '14', '30', 'all'].includes(winRaw)) {
+    activeEventWindow = winRaw;
+  }
+  syncEventFilterUI();
 
   // Overlay layers
   const layersRaw = params.get('layers');
@@ -842,6 +1618,47 @@ document.querySelectorAll('#modePills .pill').forEach(pill => {
   });
 });
 
+document.querySelectorAll('#gamePills .pill').forEach(pill => {
+  pill.addEventListener('click', () => {
+    const g = pill.dataset.game;
+    if (activeGames.has(g)) activeGames.delete(g);
+    else activeGames.add(g);
+    syncEventFilterUI();
+    renderVenues();
+    syncUrl();
+  });
+});
+
+document.querySelectorAll('#catPills .pill').forEach(pill => {
+  pill.addEventListener('click', () => {
+    const c = pill.dataset.cat;
+    if (activeCategories.has(c)) activeCategories.delete(c);
+    else activeCategories.add(c);
+    syncEventFilterUI();
+    renderVenues();
+    syncUrl();
+  });
+});
+
+document.getElementById('eventWindowSelect').addEventListener('change', (e) => {
+  activeEventWindow = e.target.value;
+  renderVenues();
+  syncUrl();
+});
+
+document.getElementById('clearEventsBtn').addEventListener('click', () => {
+  activeGames.clear();
+  activeCategories.clear();
+  activeEventWindow = 'all';
+  syncEventFilterUI();
+  renderVenues();
+  syncUrl();
+});
+
+document.getElementById('refreshEventsBtn').addEventListener('click', () => {
+  fetchLiveEventsFromPokedata(true);
+});
+
 for (const cfg of LAYER_CONFIG) {
   document.getElementById(cfg.cbId).addEventListener('change', () => {
     applyLayerCheckbox(cfg);
@@ -873,8 +1690,12 @@ document.getElementById('copyLinkBtn').addEventListener('click', async () => {
 
 // Initial load from query params + render
 const initialNav = applyQueryParamsOnLoad();
+initEventsStatusFromSnapshot();
 renderVenues();
 isInitializing = false;
+
+// Refresh live events in background from pokedata.ovh (non-blocking; keeps snapshot on error)
+fetchLiveEventsFromPokedata(false);
 
 // Initial viewport priority: ?venue=... > ?lat=...&lng=... > filtered venues > all venues
 let handledViewport = false;

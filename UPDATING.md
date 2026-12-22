@@ -12,18 +12,31 @@ The update pipeline is fully automated in [`scripts/update_map.py`](scripts/upda
 | --- | --- | --- |
 | **Jessi's Reference Map** (Google My Maps) | `https://www.google.com/maps/d/u/0/viewer?mid=1gWWDDJvzW5mNn_-5TIrMN7_XkUre9RQ` | Public Google My Map (*Northeast Pokemon Leagues*). If Jessi publishes a brand-new map instead of updating this one in place, pass the new URL or `mid` via `--map-url` / `--mid`. |
 | **MBTA Transit Data** (Official Static GTFS) | `https://cdn.mbta.com/MBTA_GTFS.zip` | Official MBTA feed containing all routes, canonical shapes, stops, and stations. |
+| **Play! Pokémon Events** (`pokedata.ovh`) | `https://www.pokedata.ovh/events/tocsv.php` | Community mirror of Play! Pokémon Event Locator listings (MA & RI) matched by official `League ID`. Baked into `index.html` as a snapshot and also live-refreshed in the browser on page load. |
 
 ---
 
-## Quick Update (Recommended)
+## Automated Daily Refresh (GitHub Actions)
+
+The workflow in [`.github/workflows/update-map.yml`](.github/workflows/update-map.yml) runs automatically **every day at 10:17 UTC** (~5:17 AM EST / 6:17 AM EDT):
+- Runs a full `python3 scripts/update_map.py` refresh (Jessi's map + MBTA GTFS + `pokedata.ovh` events), falling back to `--events-only` if Google My Maps or MBTA GTFS transiently fails.
+- Commits and pushes any changed HTML/KML/KMZ files to `main` and triggers a GitHub Pages rebuild (`POST /repos/{owner}/{repo}/pages/builds`).
+- Can also be run manually anytime from GitHub's **Actions → Daily Map & Events Refresh → Run workflow** (choosing `full` or `events-only`).
+
+---
+
+## Quick Update (Manual)
 
 ### 1. Run the update script
 
 From the repository root:
 
 ```bash
-# Refresh using the existing Google My Map ID + latest MBTA GTFS:
+# Refresh using the existing Google My Map ID + latest MBTA GTFS + pokedata.ovh events:
 python3 scripts/update_map.py
+
+# Fast refresh of ONLY the baked-in upcoming events snapshot (no GTFS/My Maps download):
+python3 scripts/update_map.py --events-only
 ```
 
 If Jessi published a **new** Google My Maps link (different `mid=` parameter):
@@ -44,6 +57,10 @@ If you also want to make the new `mid` the default for future runs, update `DEFA
 | `--gtfs-url URL` | `https://cdn.mbta.com/MBTA_GTFS.zip` | Override MBTA GTFS download URL |
 | `--viewer-html PATH` | *(download)* | Use a locally downloaded Google My Maps viewer HTML file |
 | `--gtfs-zip PATH` | *(download)* | Use a locally downloaded `MBTA_GTFS.zip` file |
+| `--events-csv PATH` | *(download)* | Use a locally downloaded `pokedata.ovh` semicolon-delimited CSV file |
+| `--events-url URL` | `https://www.pokedata.ovh/events/tocsv.php` | Override `pokedata.ovh` events CSV endpoint |
+| `--events-only` | `false` | Refresh only the embedded events in `index.html` / `boston_mbta_pokemon_leagues.html` |
+| `--skip-events` | `false` | Skip downloading upcoming events during a full map refresh |
 
 ### 3. Review & test locally
 

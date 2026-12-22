@@ -13,14 +13,18 @@ Examples:
     python3 scripts/update_map.py --map-url "https://www.google.com/maps/d/u/0/viewer?mid=NEW_MAP_ID"
     python3 scripts/update_map.py --mid NEW_MAP_ID
 
+    # Refresh ONLY upcoming Play! Pokemon events from pokedata.ovh (fast, keeps existing venues & MBTA data):
+    python3 scripts/update_map.py --events-only
+
     # Use local cached files (offline / testing):
-    python3 scripts/update_map.py --viewer-html /path/to/viewer.html --gtfs-zip /path/to/MBTA_GTFS.zip
+    python3 scripts/update_map.py --viewer-html /path/to/viewer.html --gtfs-zip /path/to/MBTA_GTFS.zip --events-csv /path/to/events.csv
 """
 
 from __future__ import annotations
 
 import argparse
 import csv
+import datetime as dt
 import html as html_lib
 import io
 import json
@@ -33,11 +37,18 @@ import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 import zipfile
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
+
+try:
+    from zoneinfo import ZoneInfo
+except ImportError:  # pragma: no cover
+    ZoneInfo = None
 
 DEFAULT_MID = "1gWWDDJvzW5mNn_-5TIrMN7_XkUre9RQ"
 DEFAULT_GTFS_URL = "https://cdn.mbta.com/MBTA_GTFS.zip"
+DEFAULT_EVENTS_URL = "https://www.pokedata.ovh/events/tocsv.php"
+POKEDATA_STATES = ["Massachusetts", "Rhode Island"]
 KML_NS = "http://www.opengis.net/kml/2.2"
 ET.register_namespace("", KML_NS)
 
@@ -681,6 +692,232 @@ def write_kml_files(routes_dict, bundle, radius_miles: float):
         write_kml(LAYERS_DIR / fname, title, [folder])
 
 
+def download_pokedata_events_csv(dest: Path, url: str = DEFAULT_EVENTS_URL) -> None:
+    print(f"Downloading upcoming events from {url} ...")
+    form_data = {
+        "past": "false",
+        "country": "US",
+        "city": "",
+        "shop": "",
+        "league": "",
+        "states": json.dumps(POKEDATA_STATES, separators=(",", ":")),
+        "postcode": "",
+        "cups": "true",
+        "challenges": "true",
+        "vcups": "true",
+        "vchallenges": "true",
+        "prereleases": "true",
+        "premier": "false",
+        "go": "true",
+        "gocup": "true",
+        "mss": "false",
+        "ftcg": "true",
+        "fvg": "true",
+        "fgo": "true",
+        "latitude": "",
+        "longitude": "",
+        "radius": "",
+        "unit": "miles",
+    }
+    encoded = urllib.parse.urlencode(form_data).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=encoded,
+        headers={
+            "User-Agent": "Mozilla/5.0",
+            "Content-Type": "application/x-www-form-urlencoded",
+        },
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=60) as resp, open(dest, "wb") as out:
+        while True:
+            chunk = resp.read(1024 * 256)
+            if not chunk:
+                break
+            out.write(chunk)
+    print(f"  Saved {dest.stat().st_size:,} bytes -> {dest}")
+
+
+POKEDATA_TYPE_MAP = {
+    "league cup": ("tcg", "cup"),
+    "league challenge": ("tcg", "challenge"),
+    "pre release": ("tcg", "prerelease"),
+    "prerelease": ("tcg", "prerelease"),
+    "nonpremier tcg": ("tcg", "league"),
+    "league cup vg": ("vgc", "cup"),
+    "league challenge vg": ("vgc", "challenge"),
+    "premier challenge": ("vgc", "challenge"),
+    "midseason showdown": ("vgc", "cup"),
+    "nonpremier vg": ("vgc", "league"),
+    "go cup": ("go", "cup"),
+    "go challenge": ("go", "challenge"),
+    "nonpremier go": ("go", "league"),
+}
+
+
+def classify_pokedata_type(raw_type: str):
+    key = " ".join((raw_type or "").strip().lower().split())
+    if key in POKEDATA_TYPE_MAP:
+        return POKEDATA_TYPE_MAP[key]
+    if not key:
+        return None
+    if "go" in key.split():
+        game = "go"
+    elif "vg" in key.split() or "vgc" in key.split():
+        game = "vgc"
+    else:
+        game = "tcg"
+    if "release" in key:
+        cat = "prerelease"
+    elif "cup" in key or "midseason" in key:
+        cat = "cup"
+    elif "challenge" in key or "premier" in key:
+        cat = "challenge"
+    else:
+        cat = "league"
+    return (game, cat)
+
+
+def normalize_pokedata_datetime(date_str: str, when_str: str, has_pokemon_url: bool):
+    """
+    pokedata.ovh stores sanctioned tournament timestamps (`pokemon_url` present) in local
+    store time, while recurring league session timestamps (`pokemon_url` empty) are in UTC.
+    Normalize both to America/New_York `(YYYY-MM-DD, HH:MM)`.
+    """
+    raw_when = (when_str or "").strip()
+    raw_date = (date_str or "").strip()[:10]
+    if raw_when:
+        try:
+            parsed = dt.datetime.strptime(raw_when[:19], "%Y-%m-%d %H:%M:%S")
+            if not has_pokemon_url and ZoneInfo is not None:
+                local_dt = parsed.replace(tzinfo=dt.timezone.utc).astimezone(
+                    ZoneInfo("America/New_York")
+                )
+                return local_dt.strftime("%Y-%m-%d"), local_dt.strftime("%H:%M")
+            return parsed.strftime("%Y-%m-%d"), parsed.strftime("%H:%M")
+        except ValueError:
+            pass
+    return raw_date, ""
+
+
+def clean_league_id(raw_val) -> str:
+    s = str(raw_val or "").strip()
+    if s.endswith(".0"):
+        s = s[:-2]
+    return s
+
+
+def _norm_tokens(s: str) -> set[str]:
+    stop = {"the", "and", "of", "games", "gaming", "cards", "comics", "collectibles", "llc", "inc", "tcg"}
+    toks = set(re.findall(r"[a-z0-9]+", (s or "").lower()))
+    return {t for t in toks if len(t) >= 3 and t not in stop}
+
+
+def attach_pokedata_events(venues, events_csv_path: Path):
+    """Parse pokedata.ovh CSV and attach matching upcoming events to each venue."""
+    by_league_id = {}
+    for v in venues:
+        v["events"] = []
+        lid = clean_league_id((v.get("fields") or {}).get("League ID", ""))
+        if lid:
+            by_league_id[lid] = v
+
+    raw_text = events_csv_path.read_text(encoding="utf-8-sig")
+    if not raw_text.lstrip().startswith("type;"):
+        raise RuntimeError(
+            f"Unexpected pokedata.ovh CSV header in {events_csv_path}: {raw_text[:120]!r}"
+        )
+
+    reader = csv.DictReader(io.StringIO(raw_text), delimiter=";")
+    seen_per_venue = defaultdict(set)
+    by_game = Counter()
+    by_cat = Counter()
+    total_matched = 0
+
+    for row in reader:
+        classified = classify_pokedata_type(row.get("type", ""))
+        if not classified:
+            continue
+        game, cat = classified
+        lid = clean_league_id(row.get("league", ""))
+        venue = by_league_id.get(lid)
+
+        # Fallback: coordinate + store name / street-number match if league ID differed
+        if venue is None:
+            try:
+                elat = float(row.get("latitude") or "")
+                elng = float(row.get("longitude") or "")
+            except ValueError:
+                elat = elng = None
+            if elat is not None and elng is not None:
+                row_toks = _norm_tokens(row.get("shop", ""))
+                row_num = (re.match(r"\s*(\d+)", row.get("street_adress", "") or "") or [None, ""])[1]
+                for cand in venues:
+                    if haversine_miles(cand["lat"], cand["lng"], elat, elng) <= 0.12:
+                        cand_toks = _norm_tokens(cand.get("name", ""))
+                        cand_addr = (cand.get("fields") or {}).get("Venue Address", "")
+                        cand_num = (re.match(r"\s*(\d+)", cand_addr) or [None, ""])[1]
+                        if (row_toks and (row_toks & cand_toks)) or (row_num and row_num == cand_num):
+                            venue = cand
+                            break
+
+        if venue is None:
+            continue
+
+        p_url = (row.get("pokemon_url") or "").strip()
+        date_ymd, time_hm = normalize_pokedata_datetime(
+            row.get("date", ""), row.get("when", ""), bool(p_url)
+        )
+        if not date_ymd:
+            continue
+
+        name = (row.get("name") or "").strip()
+        guid = (row.get("guid") or "").strip()
+        dedupe_key = guid or f"{game}|{cat}|{date_ymd}|{time_hm}|{name}|{p_url}"
+        if dedupe_key in seen_per_venue[venue["id"]]:
+            continue
+        seen_per_venue[venue["id"]].add(dedupe_key)
+
+        ev = {"g": game, "c": cat, "d": date_ymd}
+        if time_hm:
+            ev["t"] = time_hm
+        if name:
+            ev["n"] = name
+        if p_url:
+            ev["u"] = p_url
+        venue["events"].append(ev)
+        by_game[game] += 1
+        by_cat[cat] += 1
+        total_matched += 1
+
+    cat_rank = {"prerelease": 0, "cup": 1, "challenge": 2, "league": 3}
+    venues_with_events = 0
+    for v in venues:
+        v["events"].sort(key=lambda e: (e["d"], e.get("t", "99:99"), cat_rank.get(e["c"], 9), e.get("n", "")))
+        if v["events"]:
+            venues_with_events += 1
+
+    return {
+        "source": "pokedata.ovh",
+        "fetched_at": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "total_events": total_matched,
+        "venues_with_events": venues_with_events,
+        "by_game": dict(by_game),
+        "by_category": dict(by_cat),
+    }
+
+
+def load_existing_bundle():
+    index_path = REPO_ROOT / "index.html"
+    if not index_path.exists():
+        raise FileNotFoundError(f"Cannot run --events-only: {index_path} does not exist.")
+    text = index_path.read_text(encoding="utf-8")
+    m = re.search(r"const MAP_DATA = (\{.*?\});\n", text, re.S)
+    if not m:
+        raise RuntimeError(f"Could not locate MAP_DATA JSON inside {index_path}.")
+    return json.loads(m.group(1))
+
+
 def write_html_files(bundle):
     if not TEMPLATE_PATH.exists():
         raise FileNotFoundError(f"Missing HTML template: {TEMPLATE_PATH}")
@@ -742,9 +979,12 @@ def validate_outputs():
         m = re.search(r"const MAP_DATA = (\{.*?\});\n", text, re.S)
         assert m, f"MAP_DATA not found in {html_name}"
         d = json.loads(m.group(1))
+        ev_total = sum(len(v.get("events", [])) for v in d["venues"])
+        ev_stores = sum(1 for v in d["venues"] if v.get("events"))
         print(
             f"  OK | {html_name:48s} | {len(text):>9,} B | "
-            f"{len(d['venues'])} venues | {len(d['routes'])} routes | {len(d['stations'])} stations"
+            f"{len(d['venues'])} venues ({ev_stores} w/ {ev_total} events) | "
+            f"{len(d['routes'])} routes | {len(d['stations'])} stations"
         )
 
 
@@ -754,15 +994,39 @@ def main():
     parser.add_argument("--map-url", default=None, help="Full Google My Maps URL (overrides --mid)")
     parser.add_argument("--radius-miles", type=float, default=2.0, help="Max distance in miles from MBTA stop (default: 2.0)")
     parser.add_argument("--gtfs-url", default=DEFAULT_GTFS_URL, help=f"MBTA GTFS zip URL (default: {DEFAULT_GTFS_URL})")
+    parser.add_argument("--events-url", default=DEFAULT_EVENTS_URL, help=f"pokedata.ovh CSV endpoint (default: {DEFAULT_EVENTS_URL})")
     parser.add_argument("--viewer-html", default=None, help="Optional local path to Google My Maps viewer HTML")
     parser.add_argument("--gtfs-zip", default=None, help="Optional local path to MBTA_GTFS.zip")
+    parser.add_argument("--events-csv", default=None, help="Optional local path to pokedata.ovh events CSV")
+    parser.add_argument("--skip-events", action="store_true", help="Skip fetching upcoming events from pokedata.ovh")
+    parser.add_argument("--events-only", action="store_true", help="Only refresh upcoming events in existing HTML outputs")
     args = parser.parse_args()
-
-    mid = extract_mid(args.map_url, args.mid)
-    viewer_url = f"https://www.google.com/maps/d/u/0/viewer?mid={mid}"
 
     with tempfile.TemporaryDirectory() as tmpdir:
         tmp = Path(tmpdir)
+
+        if args.events_only:
+            bundle = load_existing_bundle()
+            if args.events_csv:
+                events_path = Path(args.events_csv)
+            else:
+                events_path = tmp / "pokedata_events.csv"
+                download_pokedata_events_csv(events_path, args.events_url)
+            events_meta = attach_pokedata_events(bundle["venues"], events_path)
+            bundle["events_meta"] = events_meta
+            print(
+                f"Attached {events_meta['total_events']} upcoming events across "
+                f"{events_meta['venues_with_events']}/{len(bundle['venues'])} venues "
+                f"(games={events_meta['by_game']}, types={events_meta['by_category']})"
+            )
+            write_html_files(bundle)
+            validate_outputs()
+            print("\nEvents update complete! Review changes with `git status` and `git diff --stat`.")
+            return
+
+        mid = extract_mid(args.map_url, args.mid)
+        viewer_url = f"https://www.google.com/maps/d/u/0/viewer?mid={mid}"
+
         if args.viewer_html:
             viewer_path = Path(args.viewer_html)
         else:
@@ -787,10 +1051,36 @@ def main():
         matched_venues = filter_venues(venues, active_stops, stations, args.radius_miles)
         print(f"Matched {len(matched_venues)} venues within {args.radius_miles:g} miles of MBTA")
 
+        events_meta = None
+        if not args.skip_events:
+            if args.events_csv:
+                events_path = Path(args.events_csv)
+                events_meta = attach_pokedata_events(matched_venues, events_path)
+            else:
+                events_path = tmp / "pokedata_events.csv"
+                try:
+                    download_pokedata_events_csv(events_path, args.events_url)
+                    events_meta = attach_pokedata_events(matched_venues, events_path)
+                except Exception as exc:
+                    print(f"Warning: could not fetch pokedata.ovh events ({exc}); continuing without events.")
+                    for v in matched_venues:
+                        v["events"] = []
+        else:
+            for v in matched_venues:
+                v["events"] = []
+
+        if events_meta:
+            print(
+                f"Attached {events_meta['total_events']} upcoming events across "
+                f"{events_meta['venues_with_events']}/{len(matched_venues)} venues "
+                f"(games={events_meta['by_game']}, types={events_meta['by_category']})"
+            )
+
         bundle = {
             "venues": matched_venues,
             "routes": routes_list,
             "stations": stations,
+            "events_meta": events_meta,
         }
 
         write_kml_files(routes_dict, bundle, args.radius_miles)

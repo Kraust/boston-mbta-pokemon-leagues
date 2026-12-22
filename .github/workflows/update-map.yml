@@ -1,0 +1,89 @@
+name: Daily Map & Events Refresh
+
+on:
+  schedule:
+    # Daily at 10:17 UTC (5:17 AM EST / 6:17 AM EDT)
+    - cron: "17 10 * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Refresh scope"
+        required: true
+        default: "full"
+        type: choice
+        options:
+          - full
+          - events-only
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: update-map-data
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Refresh map and upcoming events
+        id: refresh
+        run: |
+          MODE="${{ github.event.inputs.mode || 'full' }}"
+          if [ "$MODE" = "events-only" ]; then
+            python3 scripts/update_map.py --events-only
+            echo "summary=events" >> "$GITHUB_OUTPUT"
+          else
+            if python3 scripts/update_map.py; then
+              echo "summary=full" >> "$GITHUB_OUTPUT"
+            else
+              echo "::warning::Full refresh failed (e.g. Google My Maps or MBTA GTFS transient error); falling back to --events-only."
+              python3 scripts/update_map.py --events-only
+              echo "summary=events-fallback" >> "$GITHUB_OUTPUT"
+            fi
+          fi
+
+      - name: Commit and push updated data
+        id: commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add index.html boston_mbta_pokemon_leagues.html boston_mbta_pokemon_leagues.kmz boston_mbta_pokemon_leagues.kml layers/
+
+          if git diff --staged --quiet; then
+            echo "No changes to commit."
+            echo "pushed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          DATE_UTC="$(date -u +'%Y-%m-%d')"
+          SUMMARY="${{ steps.refresh.outputs.summary }}"
+          if [ "$SUMMARY" = "full" ]; then
+            MSG="Daily refresh: venues, MBTA GTFS, and events (${DATE_UTC})"
+          else
+            MSG="Daily refresh: upcoming Play! Pokemon events (${DATE_UTC})"
+          fi
+
+          git commit -m "$MSG"
+          git push origin main
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Trigger GitHub Pages rebuild
+        if: steps.commit.outputs.pushed == 'true'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -X POST "repos/${GITHUB_REPOSITORY}/pages/builds"
