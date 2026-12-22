@@ -228,6 +228,12 @@
     .events-status.live .status-dot { background: #22c55e; }
     .events-status.loading .status-dot { background: #f59e0b; }
     .events-status.snapshot .status-dot { background: #38bdf8; }
+    .events-fetched-note {
+      font-size: 10.5px;
+      color: var(--muted);
+      line-height: 1.3;
+    }
+    .events-fetched-note strong { color: #cbd5e1; font-weight: 600; }
     .mini-link-btn {
       background: none;
       border: none;
@@ -517,6 +523,7 @@
         <span class="pill cat-challenge" data-cat="challenge">Challenge</span>
         <span class="pill cat-league" data-cat="league">League</span>
       </div>
+      <div id="eventsFetchedNote" class="events-fetched-note"></div>
     </div>
 
     <div class="layers-box">
@@ -1081,24 +1088,48 @@ map.getContainer().addEventListener('click', (e) => {
 // =============================================================================
 // Live Event Refresh from pokedata.ovh (CORS-enabled CSV endpoint)
 // =============================================================================
-function setEventsStatus(state, text, title) {
+function formatFetchedTimestamp(isoStr) {
+  if (!isoStr) return '';
+  const dt = new Date(isoStr);
+  if (Number.isNaN(dt.getTime())) return isoStr;
+  try {
+    return new Intl.DateTimeFormat([], {
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit'
+    }).format(dt);
+  } catch (_) {
+    return isoStr.replace('T', ' ').replace('Z', ' UTC');
+  }
+}
+
+function setEventsStatus(state, text, title, noteHtml) {
   const el = document.getElementById('eventsStatus');
   const txt = document.getElementById('eventsStatusText');
+  const noteEl = document.getElementById('eventsFetchedNote');
   el.className = 'events-status ' + state;
   txt.textContent = text;
   if (title) el.title = title;
+  if (noteEl && noteHtml !== undefined) noteEl.innerHTML = noteHtml;
 }
 
-function initEventsStatusFromSnapshot() {
+function initEventsStatusFromSnapshot(fallbackNote = '') {
   const meta = MAP_DATA.events_meta;
   const total = MAP_DATA.venues.reduce((acc, v) => acc + getMatchingEvents(v).length, 0);
   if (meta && meta.fetched_at) {
-    const d = meta.fetched_at.slice(5, 10);
-    setEventsStatus('snapshot', `Cached ${d} (${total})`, `Baked snapshot from ${meta.source} at ${meta.fetched_at}`);
+    const pretty = formatFetchedTimestamp(meta.fetched_at);
+    const suffix = fallbackNote ? ` · ${esc(fallbackNote)}` : '';
+    setEventsStatus(
+      'snapshot',
+      `Cached (${total})`,
+      `Baked snapshot from ${meta.source} at ${meta.fetched_at}`,
+      `Events fetched <strong>${esc(pretty)}</strong> (cached · pokedata.ovh${suffix})`
+    );
   } else if (total > 0) {
-    setEventsStatus('snapshot', `Cached (${total})`, 'Baked event snapshot');
+    setEventsStatus('snapshot', `Cached (${total})`, 'Baked event snapshot', 'Events loaded from cached snapshot (pokedata.ovh)');
   } else {
-    setEventsStatus('', 'No cache', 'No cached events');
+    setEventsStatus('', 'No cache', 'No cached events', 'No cached events available');
   }
 }
 
@@ -1339,17 +1370,23 @@ async function fetchLiveEventsFromPokedata(isManual = false) {
       v.events = list;
     }
 
+    const fetchedIso = new Date().toISOString();
     MAP_DATA.events_meta = {
       source: 'pokedata.ovh',
-      fetched_at: new Date().toISOString(),
+      fetched_at: fetchedIso,
       total_events: matchedTotal
     };
-    const nowTime = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-    setEventsStatus('live', `Live (${matchedTotal})`, `Live events refreshed from pokedata.ovh at ${nowTime}`);
+    const pretty = formatFetchedTimestamp(fetchedIso);
+    setEventsStatus(
+      'live',
+      `Live (${matchedTotal})`,
+      `Live events refreshed from pokedata.ovh at ${fetchedIso}`,
+      `Events fetched <strong>${esc(pretty)}</strong> (live · pokedata.ovh)`
+    );
     renderVenues();
   } catch (err) {
     if (isManual) {
-      setEventsStatus('snapshot', 'Refresh failed', `Could not reach pokedata.ovh (${err.message}); keeping cached snapshot`);
+      initEventsStatusFromSnapshot('live refresh failed');
     } else {
       initEventsStatusFromSnapshot();
     }
