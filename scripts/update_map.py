@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Update the Boston Area Pokemon Leagues + MBTA Overlay map and KML/KMZ files
+Update the Boston Area Pokemon Leagues & Events Map (with MBTA Overlay) and KML/KMZ files
 from Jessi's Northeast Pokemon Leagues Google My Map and the official MBTA GTFS feed.
 
 Uses only the Python 3 standard library (no external packages required).
@@ -48,7 +48,9 @@ except ImportError:  # pragma: no cover
 DEFAULT_MID = "1gWWDDJvzW5mNn_-5TIrMN7_XkUre9RQ"
 DEFAULT_GTFS_URL = "https://cdn.mbta.com/MBTA_GTFS.zip"
 DEFAULT_EVENTS_URL = "https://www.pokedata.ovh/events/tocsv.php"
-POKEDATA_STATES = ["Massachusetts", "Rhode Island"]
+BOSTON_CENTER = (42.3554, -71.0655)  # Boston Common
+DEFAULT_AREA_RADIUS_MILES = 60.0
+POKEDATA_STATES = ["Massachusetts", "Rhode Island", "New Hampshire", "Connecticut"]
 KML_NS = "http://www.opengis.net/kml/2.2"
 ET.register_namespace("", KML_NS)
 
@@ -410,24 +412,33 @@ def load_mbta_gtfs(gtfs_zip_path: Path):
     return routes, routes_list, active_stops, stations
 
 
-def filter_venues(venues, active_stops, stations, radius_miles: float):
-    min_lat = min(s["lat"] for s in active_stops) - (radius_miles / 55.0)
-    max_lat = max(s["lat"] for s in active_stops) + (radius_miles / 55.0)
-    min_lng = min(s["lng"] for s in active_stops) - (radius_miles / 40.0)
-    max_lng = max(s["lng"] for s in active_stops) + (radius_miles / 40.0)
-    lat_pad = (radius_miles / 55.0) + 0.04
-    lng_pad = (radius_miles / 40.0) + 0.05
+def filter_venues(
+    venues,
+    active_stops,
+    stations,
+    radius_miles: float,
+    area_radius_miles: float = DEFAULT_AREA_RADIUS_MILES,
+):
+    mbta_min_lat = min(s["lat"] for s in active_stops) - (radius_miles / 55.0)
+    mbta_max_lat = max(s["lat"] for s in active_stops) + (radius_miles / 55.0)
+    mbta_min_lng = min(s["lng"] for s in active_stops) - (radius_miles / 40.0)
+    mbta_max_lng = max(s["lng"] for s in active_stops) + (radius_miles / 40.0)
 
     matched = []
     for v in venues:
-        if not (min_lat <= v["lat"] <= max_lat and min_lng <= v["lng"] <= max_lng):
+        dist_boston = haversine_miles(BOSTON_CENTER[0], BOSTON_CENTER[1], v["lat"], v["lng"])
+        in_area = dist_boston <= area_radius_miles
+        in_mbta_bbox = (
+            mbta_min_lat <= v["lat"] <= mbta_max_lat
+            and mbta_min_lng <= v["lng"] <= mbta_max_lng
+        )
+        if not in_area and not in_mbta_bbox:
             continue
+
         best_dist = 9999.0
         best_stop = None
         best_by_mode = {}
         for s in active_stops:
-            if abs(v["lat"] - s["lat"]) > lat_pad or abs(v["lng"] - s["lng"]) > lng_pad:
-                continue
             d = haversine_miles(v["lat"], v["lng"], s["lat"], s["lng"])
             if d < best_dist:
                 best_dist = d
@@ -435,41 +446,49 @@ def filter_venues(venues, active_stops, stations, radius_miles: float):
             for mode in s["modes"]:
                 if mode not in best_by_mode or d < best_by_mode[mode][0]:
                     best_by_mode[mode] = (d, s)
-        if best_dist <= radius_miles and best_stop is not None:
-            nearest_rail = None
-            for st in stations:
-                d = haversine_miles(v["lat"], v["lng"], st["lat"], st["lng"])
-                if nearest_rail is None or d < nearest_rail[0]:
-                    nearest_rail = (d, st)
-            rec = dict(v)
-            rec["nearest_dist"] = round(best_dist, 2)
-            rec["nearest_stop"] = best_stop["stop_name"]
-            rec["nearest_modes"] = sorted(best_stop["modes"])
-            rec["nearest_routes"] = best_stop["route_labels"]
-            rec["all_modes_within_2mi"] = sorted(
-                [m for m, (d, _) in best_by_mode.items() if d <= radius_miles]
-            )
-            rec["nearest_by_mode"] = {
-                m: {
-                    "dist": round(d, 2),
-                    "stop": st_obj["stop_name"],
-                    "routes": st_obj["route_labels"][:10],
-                }
-                for m, (d, st_obj) in sorted(best_by_mode.items())
-                if d <= radius_miles
+
+        mbta_accessible = best_dist <= radius_miles and best_stop is not None
+        if not in_area and not mbta_accessible:
+            continue
+        if best_stop is None:
+            continue
+
+        nearest_rail = None
+        for st in stations:
+            d = haversine_miles(v["lat"], v["lng"], st["lat"], st["lng"])
+            if nearest_rail is None or d < nearest_rail[0]:
+                nearest_rail = (d, st)
+
+        rec = dict(v)
+        rec["dist_boston"] = round(dist_boston, 2)
+        rec["mbta_accessible"] = mbta_accessible
+        rec["nearest_dist"] = round(best_dist, 2)
+        rec["nearest_stop"] = best_stop["stop_name"]
+        rec["nearest_modes"] = sorted(best_stop["modes"])
+        rec["nearest_routes"] = best_stop["route_labels"]
+        rec["all_modes_within_2mi"] = sorted(
+            [m for m, (d, _) in best_by_mode.items() if d <= radius_miles]
+        )
+        rec["nearest_by_mode"] = {
+            m: {
+                "dist": round(d, 2),
+                "stop": st_obj["stop_name"],
+                "routes": st_obj["route_labels"][:10],
             }
-            if nearest_rail and nearest_rail[0] <= 15.0:
-                rec["nearest_rail_name"] = nearest_rail[1]["name"]
-                rec["nearest_rail_dist"] = round(nearest_rail[0], 2)
-                rec["nearest_rail_modes"] = nearest_rail[1]["modes"]
-                rec["nearest_rail_routes"] = nearest_rail[1]["routes"][:4]
-            else:
-                rec["nearest_rail_name"] = ""
-                rec["nearest_rail_dist"] = None
-                rec["nearest_rail_modes"] = []
-                rec["nearest_rail_routes"] = []
-            matched.append(rec)
-    matched.sort(key=lambda x: x["nearest_dist"])
+            for m, (d, st_obj) in sorted(best_by_mode.items())
+        }
+        if nearest_rail and nearest_rail[0] <= 40.0:
+            rec["nearest_rail_name"] = nearest_rail[1]["name"]
+            rec["nearest_rail_dist"] = round(nearest_rail[0], 2)
+            rec["nearest_rail_modes"] = nearest_rail[1]["modes"]
+            rec["nearest_rail_routes"] = nearest_rail[1]["routes"][:4]
+        else:
+            rec["nearest_rail_name"] = ""
+            rec["nearest_rail_dist"] = None
+            rec["nearest_rail_modes"] = []
+            rec["nearest_rail_routes"] = []
+        matched.append(rec)
+    matched.sort(key=lambda x: (x["dist_boston"], x["nearest_dist"]))
     return matched
 
 
@@ -482,7 +501,9 @@ def el(tag: str, text=None, **attrib):
 
 def write_kml_files(routes_dict, bundle, radius_miles: float):
     LAYERS_DIR.mkdir(parents=True, exist_ok=True)
-    matched_venues = bundle["venues"]
+    all_venues = bundle["venues"]
+    mbta_venues = [v for v in all_venues if v.get("mbta_accessible", v["nearest_dist"] <= radius_miles)]
+    other_venues = [v for v in all_venues if not v.get("mbta_accessible", v["nearest_dist"] <= radius_miles)]
     routes_list = bundle["routes"]
     stations = bundle["stations"]
 
@@ -498,6 +519,18 @@ def write_kml_files(routes_dict, bundle, radius_miles: float):
         ist.append(icon)
         st_v.append(ist)
         doc.append(st_v)
+
+        st_v2 = el("Style", id="venue-pin-other")
+        ist2 = el("IconStyle")
+        ist2.append(el("color", "ff8b7464"))
+        ist2.append(el("scale", "1.05"))
+        icon2 = el("Icon")
+        icon2.append(
+            el("href", "https://www.gstatic.com/mapspro/images/stock/503-wht-blank_maps.png")
+        )
+        ist2.append(icon2)
+        st_v2.append(ist2)
+        doc.append(st_v2)
 
         for col in sorted({s["color"] for s in stations}):
             st = el("Style", id=f"station-{col}")
@@ -530,13 +563,13 @@ def write_kml_files(routes_dict, bundle, radius_miles: float):
             st.append(ls)
             doc.append(st)
 
-    def make_venue_folder():
+    def make_venue_folder(venues_subset, folder_name: str, style_id: str):
         folder = el("Folder")
-        folder.append(el("name", f"Pokemon Leagues (Within {radius_miles:g} mi of MBTA)"))
-        for v in matched_venues:
+        folder.append(el("name", folder_name))
+        for v in venues_subset:
             pm = el("Placemark")
             pm.append(el("name", v["name"]))
-            pm.append(el("styleUrl", "#venue-pin"))
+            pm.append(el("styleUrl", f"#{style_id}"))
             f = v["fields"]
             addr = f.get("Venue Address", "")
             city = f.get("Business City", "")
@@ -557,9 +590,10 @@ def write_kml_files(routes_dict, bundle, radius_miles: float):
                     f"<b>Nearest Rail/Ferry Station:</b> {html_lib.escape(v['nearest_rail_name'])} "
                     f"({v['nearest_rail_dist']:.2f} mi — {html_lib.escape(', '.join(v['nearest_rail_routes']))})"
                 )
-            desc_lines.append(
-                f"<b>Modes Within {radius_miles:g} mi:</b> {html_lib.escape(', '.join(v['all_modes_within_2mi']))}"
-            )
+            if v["all_modes_within_2mi"]:
+                desc_lines.append(
+                    f"<b>Modes Within {radius_miles:g} mi:</b> {html_lib.escape(', '.join(v['all_modes_within_2mi']))}"
+                )
             desc_lines.append("<hr>")
             for lbl, val in [
                 ("Venue Address", addr),
@@ -578,6 +612,7 @@ def write_kml_files(routes_dict, bundle, radius_miles: float):
             for k, val in [
                 ("Venue Address", addr),
                 ("Business City", city),
+                ("Distance from Boston (mi)", f"{v.get('dist_boston', 0):.2f}"),
                 ("Nearest MBTA Stop", v["nearest_stop"]),
                 ("Distance to MBTA (mi)", f"{v['nearest_dist']:.2f}"),
                 ("Nearest MBTA Routes", ", ".join(v["nearest_routes"][:10])),
@@ -650,7 +685,7 @@ def write_kml_files(routes_dict, bundle, radius_miles: float):
         doc.append(
             el(
                 "description",
-                f"Boston-area Pokemon Leagues within {radius_miles:g} miles of MBTA transit, "
+                "Greater Boston-area Pokemon Leagues (both MBTA-accessible and unrestricted regional venues), "
                 "overlaid with all MBTA routes (Subway, Silver Line, Commuter Rail, Ferry, Bus).",
             )
         )
@@ -663,30 +698,40 @@ def write_kml_files(routes_dict, bundle, radius_miles: float):
     combined_kml = REPO_ROOT / "boston_mbta_pokemon_leagues.kml"
     combined_kmz = REPO_ROOT / "boston_mbta_pokemon_leagues.kmz"
 
+    mbta_folder_title = f"Pokemon Leagues (Within {radius_miles:g} mi of MBTA)"
+    other_folder_title = f"Pokemon Leagues (Greater Boston, >{radius_miles:g} mi from MBTA)"
+
+    combined_folders = [
+        make_venue_folder(mbta_venues, mbta_folder_title, "venue-pin"),
+    ]
+    if other_venues:
+        combined_folders.append(make_venue_folder(other_venues, other_folder_title, "venue-pin-other"))
+    combined_folders.extend([
+        make_route_folder("Subway", "MBTA Subway & Light Rail"),
+        make_route_folder("Silver Line", "MBTA Silver Line"),
+        make_route_folder("Commuter Rail", "MBTA Commuter Rail"),
+        make_route_folder("Ferry", "MBTA Ferry"),
+        make_route_folder("Bus", "MBTA Bus Routes"),
+        make_stations_folder(),
+    ])
+
     write_kml(
         combined_kml,
-        "Boston Area Pokemon Leagues + All MBTA Routes",
-        [
-            make_venue_folder(),
-            make_route_folder("Subway", "MBTA Subway & Light Rail"),
-            make_route_folder("Silver Line", "MBTA Silver Line"),
-            make_route_folder("Commuter Rail", "MBTA Commuter Rail"),
-            make_route_folder("Ferry", "MBTA Ferry"),
-            make_route_folder("Bus", "MBTA Bus Routes"),
-            make_stations_folder(),
-        ],
+        "Boston Area Pokemon Leagues & Events Map (with MBTA Overlay)",
+        combined_folders,
     )
     with zipfile.ZipFile(combined_kmz, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as out_zf:
         out_zf.write(combined_kml, arcname="doc.kml")
 
     layer_specs = [
-        ("01_pokemon_leagues_within_2mi_mbta.kml", f"Pokemon Leagues (Within {radius_miles:g} mi of MBTA)", make_venue_folder()),
+        ("01_pokemon_leagues_within_2mi_mbta.kml", mbta_folder_title, make_venue_folder(mbta_venues, mbta_folder_title, "venue-pin")),
         ("02_mbta_subway_light_rail.kml", "MBTA Subway & Light Rail", make_route_folder("Subway", "MBTA Subway & Light Rail")),
         ("03_mbta_silver_line.kml", "MBTA Silver Line", make_route_folder("Silver Line", "MBTA Silver Line")),
         ("04_mbta_commuter_rail.kml", "MBTA Commuter Rail", make_route_folder("Commuter Rail", "MBTA Commuter Rail")),
         ("05_mbta_ferry.kml", "MBTA Ferry", make_route_folder("Ferry", "MBTA Ferry")),
         ("06_mbta_bus_routes.kml", "MBTA Bus Routes", make_route_folder("Bus", "MBTA Bus Routes")),
         ("07_mbta_rail_and_ferry_stations.kml", "MBTA Rail, Silver Line & Ferry Stations", make_stations_folder()),
+        ("08_pokemon_leagues_greater_boston_beyond_2mi.kml", other_folder_title, make_venue_folder(other_venues, other_folder_title, "venue-pin-other")),
     ]
     for fname, title, folder in layer_specs:
         write_kml(LAYERS_DIR / fname, title, [folder])
@@ -989,10 +1034,11 @@ def validate_outputs():
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Update Boston MBTA Pokemon Leagues map and KML/KMZ files.")
+    parser = argparse.ArgumentParser(description="Update Boston Area Pokemon Leagues & Events Map and KML/KMZ files.")
     parser.add_argument("--mid", default=DEFAULT_MID, help=f"Google My Maps ID (default: {DEFAULT_MID})")
     parser.add_argument("--map-url", default=None, help="Full Google My Maps URL (overrides --mid)")
-    parser.add_argument("--radius-miles", type=float, default=2.0, help="Max distance in miles from MBTA stop (default: 2.0)")
+    parser.add_argument("--radius-miles", type=float, default=2.0, help="MBTA-accessible threshold in miles from an MBTA stop (default: 2.0)")
+    parser.add_argument("--area-miles", type=float, default=DEFAULT_AREA_RADIUS_MILES, help=f"Greater Boston area radius in miles from downtown Boston (default: {DEFAULT_AREA_RADIUS_MILES:g})")
     parser.add_argument("--gtfs-url", default=DEFAULT_GTFS_URL, help=f"MBTA GTFS zip URL (default: {DEFAULT_GTFS_URL})")
     parser.add_argument("--events-url", default=DEFAULT_EVENTS_URL, help=f"pokedata.ovh CSV endpoint (default: {DEFAULT_EVENTS_URL})")
     parser.add_argument("--viewer-html", default=None, help="Optional local path to Google My Maps viewer HTML")
@@ -1048,8 +1094,12 @@ def main():
             f"{len(active_stops)} active stops, {len(stations)} rail/ferry stations"
         )
 
-        matched_venues = filter_venues(venues, active_stops, stations, args.radius_miles)
-        print(f"Matched {len(matched_venues)} venues within {args.radius_miles:g} miles of MBTA")
+        matched_venues = filter_venues(venues, active_stops, stations, args.radius_miles, args.area_miles)
+        mbta_count = sum(1 for v in matched_venues if v["mbta_accessible"])
+        print(
+            f"Matched {len(matched_venues)} Greater Boston venues "
+            f"(within {args.area_miles:g} mi of Boston; {mbta_count} within {args.radius_miles:g} mi of MBTA)"
+        )
 
         events_meta = None
         if not args.skip_events:

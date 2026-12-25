@@ -1,6 +1,6 @@
 # Updating the Map (Human & AI Agent Guide)
 
-This guide explains how to refresh the Boston Area Pokemon Leagues map and KML/KMZ overlays whenever **Jessi's Northeast Pokemon Leagues reference map** or the **MBTA GTFS transit feed** changes.
+This guide explains how to refresh the **Boston Area Pokemon Leagues & Events Map (with MBTA Overlay)** and KML/KMZ files whenever **Jessi's Northeast Pokemon Leagues reference map** or the **MBTA GTFS transit feed** changes.
 
 The update pipeline is fully automated in [`scripts/update_map.py`](scripts/update_map.py) and uses **only the Python 3 standard library** (no `pip install` or API keys required).
 
@@ -12,7 +12,7 @@ The update pipeline is fully automated in [`scripts/update_map.py`](scripts/upda
 | --- | --- | --- |
 | **Jessi's Reference Map** (Google My Maps) | `https://www.google.com/maps/d/u/0/viewer?mid=1gWWDDJvzW5mNn_-5TIrMN7_XkUre9RQ` | Public Google My Map (*Northeast Pokemon Leagues*). If Jessi publishes a brand-new map instead of updating this one in place, pass the new URL or `mid` via `--map-url` / `--mid`. |
 | **MBTA Transit Data** (Official Static GTFS) | `https://cdn.mbta.com/MBTA_GTFS.zip` | Official MBTA feed containing all routes, canonical shapes, stops, and stations. |
-| **Play! Pokémon Events** (`pokedata.ovh`) | `https://www.pokedata.ovh/events/tocsv.php` | Community mirror of Play! Pokémon Event Locator listings (MA & RI) matched by official `League ID`. Baked into `index.html` as a snapshot and also live-refreshed in the browser on page load. |
+| **Play! Pokémon Events** (`pokedata.ovh`) | `https://www.pokedata.ovh/events/tocsv.php` | Community mirror of Play! Pokémon Event Locator listings (MA, RI, NH, CT) matched by official `League ID`. Baked into `index.html` as a snapshot and also live-refreshed in the browser on page load. |
 
 ---
 
@@ -53,7 +53,8 @@ If you also want to make the new `mid` the default for future runs, update `DEFA
 | --- | --- | --- |
 | `--map-url URL` | *(none)* | Full Google My Maps URL (automatically extracts `mid=...`) |
 | `--mid ID` | `1gWWDDJvzW5mNn_-5TIrMN7_XkUre9RQ` | Google My Maps ID |
-| `--radius-miles N` | `2.0` | Maximum Haversine distance (statute miles) from any active MBTA stop |
+| `--radius-miles N` | `2.0` | MBTA-accessible threshold in statute miles from any active MBTA stop |
+| `--area-miles N` | `60.0` | Greater Boston regional radius in statute miles from downtown Boston |
 | `--gtfs-url URL` | `https://cdn.mbta.com/MBTA_GTFS.zip` | Override MBTA GTFS download URL |
 | `--viewer-html PATH` | *(download)* | Use a locally downloaded Google My Maps viewer HTML file |
 | `--gtfs-zip PATH` | *(download)* | Use a locally downloaded `MBTA_GTFS.zip` file |
@@ -67,7 +68,7 @@ If you also want to make the new `mid` the default for future runs, update `DEFA
 `scripts/update_map.py` automatically regenerates and validates all outputs:
 - `index.html` and `boston_mbta_pokemon_leagues.html` (identical interactive Leaflet maps)
 - `boston_mbta_pokemon_leagues.kmz` and `boston_mbta_pokemon_leagues.kml` (combined Google My Maps files)
-- `layers/01_pokemon_leagues_within_2mi_mbta.kml` through `layers/07_mbta_rail_and_ferry_stations.kml`
+- `layers/01_pokemon_leagues_within_2mi_mbta.kml` through `layers/08_pokemon_leagues_greater_boston_beyond_2mi.kml`
 
 Check what changed and preview the map in your browser:
 
@@ -120,7 +121,7 @@ If you are an AI agent asked to update this repository:
 | `templates/map_template.html` | HTML/CSS/JS template for the Leaflet web map (`__MAP_DATA_JSON__` placeholder) |
 | `index.html` | Published GitHub Pages map (generated from `templates/map_template.html`) |
 | `boston_mbta_pokemon_leagues.html` | Identical copy of `index.html` for standalone download |
-| `boston_mbta_pokemon_leagues.kmz` / `.kml` | All-in-one Google My Maps import file (7 folders, ~540 features) |
+| `boston_mbta_pokemon_leagues.kmz` / `.kml` | All-in-one Google My Maps import file (8 folders, ~586 features) |
 | `layers/*.kml` | Individual per-layer KML files for separate toggleable layers in Google My Maps |
 
 ### Key Implementation Details (Don't Break These!)

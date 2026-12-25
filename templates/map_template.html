@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Boston Area Pokemon Leagues — Within 2 Miles of MBTA</title>
+  <title>Boston Area Pokemon Leagues &amp; Events Map (with MBTA Overlay)</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <style>
@@ -62,6 +62,26 @@
     }
     #search:focus { border-color: var(--accent); }
 
+    .mbta-toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      gap: 8px;
+    }
+    .mbta-toggle-label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--text);
+      font-weight: 600;
+      cursor: pointer;
+      user-select: none;
+    }
+    .mbta-toggle-label input { accent-color: var(--accent); cursor: pointer; }
+    #distVal { font-size: 12px; color: var(--accent); }
+    #distVal.dist-val-any { color: var(--muted); font-weight: 500; }
+
     .slider-row {
       display: flex;
       align-items: center;
@@ -69,7 +89,9 @@
       font-size: 12px;
       color: var(--muted);
       gap: 8px;
+      transition: opacity 0.15s;
     }
+    .slider-row.inactive { opacity: 0.52; }
     .slider-row strong { color: var(--accent); }
     #distSlider { flex: 1; accent-color: var(--accent); cursor: pointer; }
 
@@ -173,6 +195,11 @@
       color: var(--accent);
       white-space: nowrap;
       flex-shrink: 0;
+    }
+    .vc-dist.muted {
+      background: rgba(148, 163, 184, 0.16);
+      color: #cbd5e1;
+      font-weight: 600;
     }
     .vc-addr { font-size: 11px; color: var(--muted); margin-top: 3px; }
     .vc-stop { font-size: 11px; color: #cbd5e1; margin-top: 4px; }
@@ -456,6 +483,9 @@
       border-radius: 50%;
       background: #ffffff;
     }
+    .venue-marker.non-mbta {
+      background: #64748b;
+    }
     .venue-marker.selected {
       background: #f43f5e;
       width: 26px;
@@ -472,16 +502,22 @@
 <div id="app">
   <aside id="sidebar">
     <div class="sidebar-header">
-      <h1>Boston Pokemon Leagues + MBTA</h1>
-      <p>Venues within 2 miles of MBTA transit overlaid with all 180 MBTA routes</p>
+      <h1>Boston Area Pokemon Leagues &amp; Events</h1>
+      <p>Greater Boston venues &amp; Play! Pokemon events with all 180 MBTA routes</p>
     </div>
 
     <div class="controls">
       <input id="search" type="text" placeholder="Search venue, city, address, route, or event..." />
-      <div class="slider-row">
-        <span>Max distance:</span>
-        <input id="distSlider" type="range" min="0.25" max="2.0" step="0.05" value="2.0" />
-        <strong id="distVal">2.00 mi</strong>
+      <div class="mbta-toggle-row">
+        <label class="mbta-toggle-label">
+          <input type="checkbox" id="mbtaOnlyToggle" />
+          <span>MBTA-accessible only</span>
+        </label>
+        <strong id="distVal" class="dist-val-any">Any distance</strong>
+      </div>
+      <div class="slider-row inactive" id="sliderRow">
+        <span>Max MBTA:</span>
+        <input id="distSlider" type="range" min="0.25" max="5.0" step="0.05" value="2.0" />
       </div>
       <div class="mode-pills" id="modePills">
         <span class="pill active" data-mode="ALL">All Modes</span>
@@ -535,7 +571,7 @@
         <label class="layer-item"><input type="checkbox" id="lyrFerry" checked /><span class="swatch dashed"></span>Ferry (8)</label>
         <label class="layer-item"><input type="checkbox" id="lyrBus" checked /><span class="swatch" style="background:#E0A100"></span>Bus Routes (144)</label>
         <label class="layer-item"><input type="checkbox" id="lyrStations" /><span class="swatch dot" style="background:#111; border:1.5px solid #fff"></span>Rail Stations (324)</label>
-        <label class="layer-item" style="grid-column: span 2;"><input type="checkbox" id="lyrRing" checked /><span class="swatch dot" style="background:rgba(56,189,248,0.4); border:1px solid #38bdf8"></span>Show radius ring on selected venue</label>
+        <label class="layer-item" style="grid-column: span 2;"><input type="checkbox" id="lyrRing" checked /><span class="swatch dot" style="background:rgba(56,189,248,0.4); border:1px solid #38bdf8"></span>Show MBTA radius ring on selected venue</label>
       </div>
     </div>
 
@@ -710,11 +746,17 @@ for (const s of MAP_DATA.stations) {
 
 // Venue markers & interactive state
 let selectedVenueId = null;
+let mbtaLimitActive = false;
 let activeModeFilter = 'ALL';
 const activeGames = new Set();        // subset of 'tcg', 'vgc', 'go' (empty = any)
 const activeCategories = new Set();   // subset of 'prerelease', 'cup', 'challenge', 'league' (empty = any)
 let activeEventWindow = 'all';        // 'all' | '7' | '14' | '30'
 const venueMarkers = new Map();
+
+function isMbtaAccessible(v) {
+  if (!v) return false;
+  return v.mbta_accessible !== undefined ? Boolean(v.mbta_accessible) : (v.nearest_dist <= 2.0);
+}
 
 const GAME_LABELS = { tcg: 'TCG', vgc: 'VGC', go: 'GO' };
 const CAT_LABELS = { prerelease: 'Prerelease', cup: 'Cup', challenge: 'Challenge', league: 'League' };
@@ -804,9 +846,10 @@ function makeVenueIcon(isSelected, v) {
   const badgeHtml = badge
     ? `<span class="venue-pin-badge tier-${badge.tier}">${badge.count > 99 ? '99+' : badge.count}</span>`
     : '';
+  const nonMbtaCls = (v && !isMbtaAccessible(v)) ? ' non-mbta' : '';
   return L.divIcon({
     className: '',
-    html: `<div class="venue-pin-wrap"><div class="venue-marker${isSelected ? ' selected' : ''}"></div>${badgeHtml}</div>`,
+    html: `<div class="venue-pin-wrap"><div class="venue-marker${nonMbtaCls}${isSelected ? ' selected' : ''}"></div>${badgeHtml}</div>`,
     iconSize: isSelected ? [26, 26] : [22, 22],
     iconAnchor: isSelected ? [13, 26] : [11, 22],
     popupAnchor: [0, -24]
@@ -847,7 +890,12 @@ function venuePopupHtml(v, showAllEvents = false) {
     railLine = `<div class="popup-row"><b>Nearest Rail/Ferry:</b> ${esc(v.nearest_rail_name)} (${v.nearest_rail_dist.toFixed(2)} mi — ${esc(v.nearest_rail_routes.join(', '))})</div>`;
   }
 
-  const byModeEntries = Object.entries(v.nearest_by_mode || {}).sort((a, b) => a[1].dist - b[1].dist);
+  const modePopupMax = mbtaLimitActive
+    ? Math.max(2.0, parseFloat(document.getElementById('distSlider').value))
+    : 2.0;
+  const byModeEntries = Object.entries(v.nearest_by_mode || {})
+    .filter(([, info]) => info.dist <= modePopupMax)
+    .sort((a, b) => a[1].dist - b[1].dist);
   const byModeHtml = byModeEntries.length
     ? `<div class="popup-section">${byModeEntries.map(([mode, info]) =>
         `<div class="popup-row"><b>${esc(mode)}:</b> ${esc(info.stop)} (<b>${info.dist.toFixed(2)} mi</b>)</div>`
@@ -884,8 +932,13 @@ function venuePopupHtml(v, showAllEvents = false) {
     </div>`;
   }
 
+  const distBostonLine = (v.dist_boston != null)
+    ? `<div class="popup-row"><b>Distance from Boston:</b> ${v.dist_boston.toFixed(1)} mi</div>`
+    : '';
+
   return `<div class="popup-box">
     <h3>${esc(v.name)}</h3>
+    ${distBostonLine}
     <div class="popup-row"><b>Nearest MBTA Stop:</b> ${esc(v.nearest_stop)} (<b>${v.nearest_dist.toFixed(2)} mi</b>)</div>
     <div class="popup-row"><b>Routes Here:</b> ${esc(v.nearest_routes.slice(0, 10).join(', '))}</div>
     ${railLine}
@@ -908,7 +961,7 @@ function venuePopupHtml(v, showAllEvents = false) {
 
 function drawRing(v) {
   layerGroups['Ring'].clearLayers();
-  if (!v || !document.getElementById('lyrRing').checked) return;
+  if (!v || !mbtaLimitActive || !document.getElementById('lyrRing').checked) return;
   const maxDist = parseFloat(document.getElementById('distSlider').value);
   L.circle([v.lat, v.lng], {
     radius: maxDist * 1609.344, // slider distance in meters
@@ -945,7 +998,7 @@ function selectVenue(v, fly = true) {
 
 function getEffectiveTransit(v) {
   if (activeModeFilter === 'ALL') {
-    return { dist: v.nearest_dist, stop: v.nearest_stop, label: 'Nearest' };
+    return { dist: v.nearest_dist, stop: v.nearest_stop, label: 'Nearest MBTA' };
   }
   const m = (v.nearest_by_mode || {})[activeModeFilter];
   if (!m) return null;
@@ -982,7 +1035,13 @@ function renderVenues() {
   const q = document.getElementById('search').value.trim().toLowerCase();
   const maxDist = parseFloat(document.getElementById('distSlider').value);
   const eventFilterOn = isEventFilterActive();
-  document.getElementById('distVal').textContent = maxDist.toFixed(2) + ' mi';
+  const toggleEl = document.getElementById('mbtaOnlyToggle');
+  const sliderRowEl = document.getElementById('sliderRow');
+  const distValEl = document.getElementById('distVal');
+  toggleEl.checked = mbtaLimitActive;
+  sliderRowEl.classList.toggle('inactive', !mbtaLimitActive);
+  distValEl.textContent = mbtaLimitActive ? `≤ ${maxDist.toFixed(2)} mi` : 'Any distance';
+  distValEl.classList.toggle('dist-val-any', !mbtaLimitActive);
   document.getElementById('clearEventsBtn').style.display = eventFilterOn ? 'inline' : 'none';
 
   const prevPopupOpen = Boolean(selectedVenueId && venueMarkers.get(selectedVenueId) && venueMarkers.get(selectedVenueId).isPopupOpen());
@@ -990,13 +1049,17 @@ function renderVenues() {
   layerGroups['Venues'].clearLayers();
   venueMarkers.clear();
 
+  const searchModeRadius = mbtaLimitActive ? Math.max(2.0, maxDist) : 2.0;
+
   const filtered = MAP_DATA.venues.filter(v => {
     const eff = getEffectiveTransit(v);
-    if (!eff || eff.dist > maxDist) return false;
+    if (mbtaLimitActive && (!eff || eff.dist > maxDist)) return false;
     const matchingEvents = getMatchingEvents(v);
     if (eventFilterOn && matchingEvents.length === 0) return false;
     if (q) {
-      const modeStops = Object.values(v.nearest_by_mode || {}).flatMap(x => [x.stop, ...(x.routes || [])]);
+      const modeStops = Object.values(v.nearest_by_mode || {})
+        .filter(x => x.dist <= searchModeRadius)
+        .flatMap(x => [x.stop, ...(x.routes || [])]);
       const evTerms = matchingEvents.flatMap(e => [e.n || '', GAME_LABELS[e.g] || e.g, CAT_LABELS[e.c] || e.c]);
       const hay = [
         v.name,
@@ -1013,7 +1076,11 @@ function renderVenues() {
     return true;
   });
 
-  filtered.sort((a, b) => getEffectiveTransit(a).dist - getEffectiveTransit(b).dist);
+  if (mbtaLimitActive) {
+    filtered.sort((a, b) => getEffectiveTransit(a).dist - getEffectiveTransit(b).dist);
+  } else {
+    filtered.sort((a, b) => (a.dist_boston ?? a.nearest_dist) - (b.dist_boston ?? b.nearest_dist));
+  }
 
   const totalMatchingEvents = filtered.reduce((acc, v) => acc + getMatchingEvents(v).length, 0);
   document.getElementById('countLabel').textContent = eventFilterOn
@@ -1023,6 +1090,7 @@ function renderVenues() {
   const listEl = document.getElementById('venueList');
   listEl.innerHTML = '';
 
+  const badgeRadius = mbtaLimitActive ? maxDist : 2.0;
   let selectedStillVisible = false;
   for (const v of filtered) {
     const eff = getEffectiveTransit(v);
@@ -1030,7 +1098,7 @@ function renderVenues() {
     if (v.id === selectedVenueId) selectedStillVisible = true;
     const marker = L.marker([v.lat, v.lng], {
       icon: makeVenueIcon(v.id === selectedVenueId, v),
-      zIndexOffset: v.id === selectedVenueId ? 1000 : (matchingEvents.some(e => e.c !== 'league') ? 650 : 500)
+      zIndexOffset: v.id === selectedVenueId ? 1000 : (matchingEvents.some(e => e.c !== 'league') ? 650 : (isMbtaAccessible(v) ? 500 : 450))
     });
     marker.bindPopup(() => venuePopupHtml(v, false), { maxWidth: 340 });
     marker.on('click', () => selectVenue(v, false));
@@ -1041,20 +1109,31 @@ function renderVenues() {
     card.className = 'venue-card' + (v.id === selectedVenueId ? ' selected' : '');
     card.dataset.id = v.id;
     const modesInRange = Object.entries(v.nearest_by_mode || {})
-      .filter(([, info]) => info.dist <= maxDist)
+      .filter(([, info]) => info.dist <= badgeRadius)
       .sort((a, b) => a[1].dist - b[1].dist)
       .map(([m]) => m);
-    const badges = modesInRange.map(m =>
-      `<span class="badge badge-${m.replace(/\s+/g, '')}">${esc(m)}</span>`
-    ).join('');
+    const badgesHtml = modesInRange.length
+      ? `<div class="vc-badges">${modesInRange.map(m =>
+          `<span class="badge badge-${m.replace(/\s+/g, '')}">${esc(m)}</span>`
+        ).join('')}</div>`
+      : '';
+
+    const distPillHtml = mbtaLimitActive
+      ? `<div class="vc-dist" title="Distance to ${esc(eff.label)}">${eff.dist.toFixed(2)} mi</div>`
+      : `<div class="vc-dist muted" title="Distance from downtown Boston">${(v.dist_boston ?? v.nearest_dist).toFixed(1)} mi</div>`;
+
+    const stopLineText = mbtaLimitActive
+      ? `${eff.label}: ${eff.stop}`
+      : `Nearest MBTA: ${v.nearest_stop} (${v.nearest_dist.toFixed(2)} mi)`;
+
     card.innerHTML = `
       <div class="vc-top">
         <div class="vc-name">${esc(v.name)}</div>
-        <div class="vc-dist">${eff.dist.toFixed(2)} mi</div>
+        ${distPillHtml}
       </div>
       <div class="vc-addr">${esc(v.fields['Venue Address'] || '')}</div>
-      <div class="vc-stop">${esc(eff.label)}: ${esc(eff.stop)}</div>
-      <div class="vc-badges">${badges}</div>
+      <div class="vc-stop">${esc(stopLineText)}</div>
+      ${badgesHtml}
       ${summarizeCardEvents(matchingEvents)}
     `;
     card.addEventListener('click', () => selectVenue(v, true));
@@ -1272,7 +1351,7 @@ async function fetchLiveEventsFromPokedata(isManual = false) {
       city: '',
       shop: '',
       league: '',
-      states: JSON.stringify(['Massachusetts', 'Rhode Island']),
+      states: JSON.stringify(['Massachusetts', 'Rhode Island', 'New Hampshire', 'Connecticut']),
       postcode: '',
       cups: 'true',
       challenges: 'true',
@@ -1400,7 +1479,8 @@ async function fetchLiveEventsFromPokedata(isManual = false) {
 // URL Query String State (Read on Load + Live Sync via history.replaceState)
 // Supported params:
 //   q / search         : search text
-//   dist / distance / radius / maxDist : max distance in miles (0.25 - 2.00)
+//   dist / distance / radius / maxDist : max MBTA distance in miles (0.25 - 5.00), or "any" for unrestricted
+//   mbta               : 1 / true to restrict to MBTA distance, 0 / false for all Greater Boston venues
 //   mode               : all | subway | silver | cr | bus | ferry (aliases supported)
 //   game / games       : comma-separated subset of tcg,vgc,go
 //   event / events / type / category : comma-separated subset of prerelease,cup,challenge,league
@@ -1487,10 +1567,13 @@ function syncUrl() {
     const q = document.getElementById('search').value.trim();
     if (q) params.set('q', q);
 
-    const dist = parseFloat(document.getElementById('distSlider').value);
-    if (Math.abs(dist - 2.0) > 0.001) params.set('dist', dist.toFixed(2).replace(/0$/, '').replace(/\.0$/, ''));
-
-    if (activeModeFilter !== 'ALL') params.set('mode', MODE_TO_PARAM[activeModeFilter] || activeModeFilter.toLowerCase());
+    if (mbtaLimitActive) {
+      const dist = parseFloat(document.getElementById('distSlider').value);
+      params.set('dist', dist.toFixed(2).replace(/0$/, '').replace(/\.0$/, ''));
+      if (activeModeFilter !== 'ALL') {
+        params.set('mode', MODE_TO_PARAM[activeModeFilter] || activeModeFilter.toLowerCase());
+      }
+    }
 
     if (activeGames.size > 0) {
       const orderedGames = ['tcg', 'vgc', 'go'].filter(g => activeGames.has(g));
@@ -1557,13 +1640,28 @@ function applyQueryParamsOnLoad() {
   const q = params.get('q') ?? params.get('search');
   if (q !== null) document.getElementById('search').value = q;
 
-  // Max distance
+  // MBTA toggle & max distance
+  const mbtaRaw = (params.get('mbta') ?? '').trim().toLowerCase();
+  if (['1', 'true', 'yes', 'on'].includes(mbtaRaw)) {
+    mbtaLimitActive = true;
+  } else if (['0', 'false', 'no', 'off'].includes(mbtaRaw)) {
+    mbtaLimitActive = false;
+  }
+
   const distRaw = params.get('dist') ?? params.get('distance') ?? params.get('maxDist') ?? params.get('radius');
+  let explicitAnyDist = false;
   if (distRaw !== null) {
-    const parsed = parseFloat(distRaw);
-    if (!Number.isNaN(parsed)) {
-      const clamped = Math.min(2.0, Math.max(0.25, Math.round(parsed * 20) / 20));
-      document.getElementById('distSlider').value = clamped.toFixed(2);
+    const lowerDist = distRaw.trim().toLowerCase();
+    if (['any', 'all', 'none', 'off', 'unrestricted'].includes(lowerDist)) {
+      mbtaLimitActive = false;
+      explicitAnyDist = true;
+    } else {
+      const parsed = parseFloat(lowerDist);
+      if (!Number.isNaN(parsed)) {
+        const clamped = Math.min(5.0, Math.max(0.25, Math.round(parsed * 20) / 20));
+        document.getElementById('distSlider').value = clamped.toFixed(2);
+        mbtaLimitActive = true;
+      }
     }
   }
 
@@ -1571,6 +1669,9 @@ function applyQueryParamsOnLoad() {
   const modeParam = normalizeModeParam(params.get('mode'));
   if (modeParam) {
     activeModeFilter = modeParam;
+    if (activeModeFilter !== 'ALL' && !explicitAnyDist) {
+      mbtaLimitActive = true;
+    }
     document.querySelectorAll('#modePills .pill').forEach(p => {
       p.classList.toggle('active', p.dataset.mode === activeModeFilter);
     });
@@ -1643,13 +1744,31 @@ function applyQueryParamsOnLoad() {
 
 // Wire controls
 document.getElementById('search').addEventListener('input', () => { renderVenues(); syncUrl(); });
-document.getElementById('distSlider').addEventListener('input', () => { renderVenues(); syncUrl(); });
+document.getElementById('mbtaOnlyToggle').addEventListener('change', (e) => {
+  mbtaLimitActive = e.target.checked;
+  if (!mbtaLimitActive && activeModeFilter !== 'ALL') {
+    activeModeFilter = 'ALL';
+    document.querySelectorAll('#modePills .pill').forEach(p => {
+      p.classList.toggle('active', p.dataset.mode === 'ALL');
+    });
+  }
+  renderVenues();
+  syncUrl();
+});
+document.getElementById('distSlider').addEventListener('input', () => {
+  if (!mbtaLimitActive) mbtaLimitActive = true;
+  renderVenues();
+  syncUrl();
+});
 
 document.querySelectorAll('#modePills .pill').forEach(pill => {
   pill.addEventListener('click', () => {
     document.querySelectorAll('#modePills .pill').forEach(p => p.classList.remove('active'));
     pill.classList.add('active');
     activeModeFilter = pill.dataset.mode;
+    if (activeModeFilter !== 'ALL' && !mbtaLimitActive) {
+      mbtaLimitActive = true;
+    }
     renderVenues();
     syncUrl();
   });
